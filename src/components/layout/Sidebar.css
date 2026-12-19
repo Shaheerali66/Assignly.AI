@@ -1,0 +1,209 @@
+.sidebar {
+  position: fixed;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: var(--sidebar-width);
+  background: var(--surface-container);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid rgba(195, 198, 214, 0.3);
+  transition: width var(--transition-base);
+}
+
+.sidebar.collapsed {
+  width: var(--sidebar-collapsed);
+}
+
+.sidebar-header {
+  height: var(--header-height);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-lg);
+  gap: var(--space-sm);
+  border-bottom: 1px solid rgba(195, 198, 214, 0.2);
+  flex-shrink: 0;
+}
+
+.sidebar-logo {
+  height: 24px;
+  width: auto;
+}
+
+.sidebar-brand {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--primary);
+  line-height: 28px;
+}
+
+.sidebar-nav {
+  flex: 1;
+  padding: var(--space-lg) var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  overflow-y: auto;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-default);
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  transition: all var(--transition-fast);
+}
+.sidebar-link:hover {
+  background: var(--surface-container-high);
+}
+.sidebar-link.active {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  box-shadow: var(--shadow-sm);
+}
+
+.sidebar-link.ai-link {
+  color: var(--tertiary);
+}
+.sidebar-link.ai-link:hover {
+  background: rgba(91, 73, 181, 0.1);
+}
+.sidebar-link.ai-link.active {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.sidebar-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.sidebar-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-divider {
+  margin: var(--space-lg) 0;
+  border-top: 1px solid rgba(195, 198, 214, 0.1);
+}
+
+.sidebar-footer {
+  padding: var(--space-md);
+  background: rgba(225, 226, 228, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xs);
+  background: var(--surface-container-lowest);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  flex: 1;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  min-width: 0;
+}
+.sidebar-user:hover {
+  background: var(--surface-container-low);
+}
+
+.sidebar-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.sidebar-avatar-placeholder {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: var(--primary-container);
+  color: var(--on-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.sidebar-user-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-user-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-role {
+  font-size: 12px;
+  color: var(--on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-logout {
+  padding: var(--space-sm);
+  color: var(--on-surface-variant);
+  border-radius: var(--radius-default);
+  transition: all var(--transition-fast);
+  margin-left: var(--space-sm);
+  flex-shrink: 0;
+}
+.sidebar-logout:hover {
+  background: var(--error-container);
+  color: var(--error);
+}
+
+.collapsed .sidebar-header {
+  padding: 0;
+  justify-content: center;
+}
+.collapsed .sidebar-nav {
+  padding: var(--space-lg) var(--space-xs);
+  align-items: center;
+}
+.collapsed .sidebar-link {
+  padding: var(--space-sm);
+  justify-content: center;
+}
+.collapsed .sidebar-footer {
+  justify-content: center;
+}
+.collapsed .sidebar-user {
+  padding: var(--space-xs);
+  justify-content: center;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-xl);
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+}

@@ -1,0 +1,111 @@
+.team-ai-insights-page {
+  padding: var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.ai-insights-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+}
+
+.project-selector-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 260px;
+}
+
+.project-select {
+  padding: var(--space-xs) var(--space-md);
+  font-weight: 600;
+  border-radius: var(--radius-default);
+  background: var(--surface-container-lowest);
+  box-shadow: var(--shadow-sm);
+}
+
+.health-overview-card {
+  padding: var(--space-xl);
+  border-radius: var(--radius-lg);
+}
+
+.health-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.health-score-gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.health-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-md);
+}
+
+.metric-box {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md);
+  background: var(--surface-container-lowest);
+  border-radius: var(--radius-default);
+  box-shadow: var(--shadow-sm);
+}
+
+.insights-main-grid {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: var(--space-lg);
+}
+
+.insights-col-left, .insights-col-right {
+  display: flex;
+  flex-direction: column;
+}
+
+.insights-card {
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.analysis-statements-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.analysis-statement-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  background: var(--surface-container-low);
+  border-radius: var(--radius-default);
+}
+
+.recommendation-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.rec-card {
+  padding: var(--space-md);
+  border-left: 3px solid var(--tertiary);
+}
+
+@media (max-width: 1024px) {
+  .insights-main-grid {
+    grid-template-columns: 1fr;
+  }
+}

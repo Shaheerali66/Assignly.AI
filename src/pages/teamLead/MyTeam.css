@@ -1,0 +1,51 @@
+.my-team-page {
+  padding: var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.team-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.member-card {
+  position: relative;
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.team-lead-tag {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font-size: 10px;
+}
+
+.member-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.member-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: var(--space-sm);
+  border-top: 1px solid rgba(195, 198, 214, 0.2);
+}
+
+.form-section-label {
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(195, 198, 214, 0.2);
+}

@@ -1,0 +1,489 @@
+/* AIAssignmentResult.css — uses existing design tokens */
+
+.ai-assignment-page {
+  padding: var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.ai-assignment-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  padding: 64px;
+  text-align: center;
+}
+
+/* Analyzing Phase */
+.ai-analyzing-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+}
+
+.ai-analyzing-card {
+  max-width: 480px;
+  width: 100%;
+  padding: var(--space-xl);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ai-pulse-ring {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(0, 90, 195, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: pulse-ring 2s ease-in-out infinite;
+}
+
+@keyframes pulse-ring {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 90, 195, 0.2); transform: scale(1); }
+  50% { box-shadow: 0 0 0 20px rgba(0, 90, 195, 0); transform: scale(1.05); }
+}
+
+.ai-analyzing-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-top: var(--space-lg);
+  align-items: flex-start;
+  width: 100%;
+}
+
+.analyzing-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 13px;
+  color: var(--on-surface-variant);
+}
+
+.analyzing-step.active {
+  color: var(--success);
+}
+
+.analyzing-step.pending {
+  color: var(--outline-variant);
+}
+
+/* Type Banner */
+.ai-type-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-default);
+  flex-wrap: wrap;
+}
+
+/* Auto-Assignment Banner */
+.auto-assign-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  background: var(--success-light, rgba(16, 185, 129, 0.08));
+  border-radius: var(--radius-default);
+  border-left: 4px solid var(--success);
+  margin-bottom: var(--space-md);
+}
+
+/* AI Assigned Badge */
+.badge-ai-assigned {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  background: linear-gradient(135deg, rgba(0, 90, 195, 0.1), rgba(91, 73, 181, 0.1));
+  border: 1px solid rgba(0, 90, 195, 0.2);
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Team View */
+.team-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.expertise-card {
+  padding: var(--space-md);
+}
+
+.expertise-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.team-options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--space-lg);
+}
+
+.team-option-card {
+  position: relative;
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  border: 2px solid transparent;
+  transition: all var(--transition-fast);
+}
+
+.team-option-card:hover {
+  border-color: var(--outline-variant);
+  box-shadow: var(--shadow-md);
+}
+
+.team-option-card.selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(0, 90, 195, 0.1), var(--shadow-md);
+}
+
+.best-match-ribbon {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 2px 10px;
+  background: linear-gradient(135deg, var(--primary), var(--tertiary));
+  color: white;
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  text-transform: uppercase;
+  border-radius: var(--radius-full);
+  letter-spacing: 0.05em;
+}
+
+.team-option-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.team-score-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.team-metrics-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.team-metric-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--surface-container-low);
+  border-radius: var(--radius-default);
+  flex: 1;
+  min-width: 80px;
+}
+
+.team-members-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.team-member-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--surface-container-lowest);
+  border-radius: var(--radius-sm);
+}
+
+.team-member-row.is-lead {
+  background: rgba(0, 90, 195, 0.04);
+  border: 1px solid rgba(0, 90, 195, 0.12);
+}
+
+.badge-ai-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 8px;
+  background: rgba(91, 73, 181, 0.1);
+  color: var(--tertiary);
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  border-radius: var(--radius-full);
+}
+
+.suggested-lead-box {
+  padding: var(--space-sm);
+  background: rgba(91, 73, 181, 0.04);
+  border-radius: var(--radius-default);
+  border: 1px solid rgba(91, 73, 181, 0.1);
+}
+
+.individual-fallback {
+  padding: var(--space-md);
+}
+
+/* Reuse from AIRecommendations.css */
+.ai-assignment-page .ai-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+}
+
+.ai-assignment-page .ai-title-badge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-xs);
+}
+
+.ai-assignment-page .ai-main-grid {
+  display: grid;
+  grid-template-columns: 8fr 4fr;
+  gap: var(--space-lg);
+}
+
+.ai-assignment-page .ai-col-left,
+.ai-assignment-page .ai-col-right {
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-assignment-page .top-match-card {
+  position: relative;
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.ai-assignment-page .top-match-accent-border {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 4px;
+  background: linear-gradient(to bottom, var(--primary), var(--tertiary), var(--primary));
+}
+
+.ai-assignment-page .top-match-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.ai-assignment-page .user-profile-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.ai-assignment-page .avatar-wrap { position: relative; }
+
+.ai-assignment-page .user-avatar-xl {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: var(--shadow-sm);
+}
+
+.ai-assignment-page .status-dot-online {
+  position: absolute;
+  bottom: 0; right: 0;
+  width: 14px; height: 14px;
+  background: #10b981;
+  border: 2px solid var(--surface-container-lowest);
+  border-radius: 50%;
+}
+
+.ai-assignment-page .match-score-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.ai-assignment-page .score-number-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.ai-assignment-page .metric-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-md);
+  background: var(--surface-container-lowest);
+  padding: var(--space-md);
+  border-radius: var(--radius-default);
+  box-shadow: var(--shadow-sm);
+}
+
+.ai-assignment-page .breakdown-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ai-assignment-page .breakdown-label {
+  display: flex;
+  justify-content: space-between;
+}
+
+.ai-assignment-page .why-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.ai-assignment-page .reasons-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-sm);
+}
+
+.ai-assignment-page .reason-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  background: var(--surface-container-lowest);
+  border-radius: var(--radius-default);
+}
+
+.ai-assignment-page .action-buttons {
+  display: flex;
+  gap: var(--space-md);
+  padding-top: var(--space-sm);
+}
+
+.ai-assignment-page .alt-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-md);
+}
+
+.ai-assignment-page .alternatives-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.ai-assignment-page .alt-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all var(--transition-fast);
+}
+
+.ai-assignment-page .alt-card:hover {
+  border-color: var(--outline-variant);
+  box-shadow: var(--shadow-md);
+}
+
+.ai-assignment-page .alt-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.ai-assignment-page .alt-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.ai-assignment-page .alt-tags {
+  display: flex;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+/* Simulation Modal */
+.ai-assignment-page .sim-modal {
+  max-width: 500px;
+  width: 90%;
+  padding: var(--space-lg);
+}
+
+.ai-assignment-page .modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-md);
+}
+
+.ai-assignment-page .sim-candidate-select {
+  margin-bottom: var(--space-md);
+}
+
+.ai-assignment-page .sim-results-body {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.ai-assignment-page .sim-result-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-sm);
+  background: var(--surface-container-low);
+  border-radius: var(--radius-default);
+}
+
+.ai-assignment-page .sim-recommendation-box {
+  grid-column: 1 / -1;
+  padding: var(--space-sm);
+  border-radius: var(--radius-default);
+}
+
+.ai-assignment-page .modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-md);
+}
+
+@media (max-width: 1024px) {
+  .ai-assignment-page .ai-main-grid {
+    grid-template-columns: 1fr;
+  }
+  .ai-assignment-page .reasons-grid {
+    grid-template-columns: 1fr;
+  }
+  .team-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
