@@ -1,37 +1,71 @@
-import '../manager/ManagerDashboard.css';
+import { useState } from 'react';
+import { useToast } from '../../context/ToastContext';
 
 export default function SettingsPage() {
+  const { showToast } = useToast();
+  const [skillWeight, setSkillWeight] = useState(40);
+  const [availWeight, setAvailWeight] = useState(20);
+  const [workloadWeight, setWorkloadWeight] = useState(15);
+  const [emailAlerts, setEmailAlerts] = useState(true);
+  const [riskAlerts, setRiskAlerts] = useState(true);
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    showToast('System settings saved locally.', 'success');
+  };
+
   return (
-    <div className="manager-dashboard">
-      <div className="dashboard-banner">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 680 }}>
+      <div>
+        <h1 className="page-title">System Settings</h1>
+        <p className="page-header-subtitle">
+          Configure matching weight defaults and workspace notification preferences.
+        </p>
+      </div>
+
+      <form onSubmit={handleSave} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <h2 className="section-heading">Matching Score Weights (Default FYP Heuristic)</h2>
+
+        <div className="input-group">
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <label className="input-label">Skill Match Weight</label>
+            <strong style={{ fontSize: 12 }}>{skillWeight}%</strong>
+          </div>
+          <input type="range" min={10} max={60} value={skillWeight} onChange={e => setSkillWeight(Number(e.target.value))} className="flat-slider" />
+        </div>
+
+        <div className="input-group">
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <label className="input-label">Availability Weight</label>
+            <strong style={{ fontSize: 12 }}>{availWeight}%</strong>
+          </div>
+          <input type="range" min={10} max={40} value={availWeight} onChange={e => setAvailWeight(Number(e.target.value))} className="flat-slider" />
+        </div>
+
+        <div className="input-group">
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <label className="input-label">Workload Balance Weight</label>
+            <strong style={{ fontSize: 12 }}>{workloadWeight}%</strong>
+          </div>
+          <input type="range" min={5} max={30} value={workloadWeight} onChange={e => setWorkloadWeight(Number(e.target.value))} className="flat-slider" />
+        </div>
+
+        <div style={{ borderTop: '1px solid var(--border-default)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <h3 className="card-title">Notifications</h3>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, cursor: 'pointer' }}>
+            <input type="checkbox" checked={emailAlerts} onChange={e => setEmailAlerts(e.target.checked)} />
+            Send assignment notification summaries
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, cursor: 'pointer' }}>
+            <input type="checkbox" checked={riskAlerts} onChange={e => setRiskAlerts(e.target.checked)} />
+            Highlight deadline-risk alerts on dashboard
+          </label>
+        </div>
+
         <div>
-          <h1 className="text-display-lg" style={{ fontSize: 28 }}>System Settings</h1>
-          <p className="text-body-md" style={{ color: 'var(--on-surface-variant)', marginTop: 4 }}>
-            Configure notification preferences, AI scoring weights, and display options.
-          </p>
+          <button type="submit" className="btn btn-primary">Save Settings</button>
         </div>
-      </div>
-
-      <div className="card" style={{ maxWidth: 600, display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <h2 className="text-headline-md" style={{ fontSize: 18 }}>AI Intelligence Settings</h2>
-
-        <div className="input-group">
-          <label className="input-label">Skill Match Weight (Default: 40%)</label>
-          <input type="range" min="10" max="60" defaultValue="40" className="progress-slider" />
-        </div>
-
-        <div className="input-group">
-          <label className="input-label">Availability Weight (Default: 20%)</label>
-          <input type="range" min="10" max="40" defaultValue="20" className="progress-slider" />
-        </div>
-
-        <div className="input-group">
-          <label className="input-label">Workload Balance Weight (Default: 15%)</label>
-          <input type="range" min="5" max="30" defaultValue="15" className="progress-slider" />
-        </div>
-
-        <button className="btn btn-primary" style={{ marginTop: 12 }}>Save Settings</button>
-      </div>
+      </form>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { LOGO_URL } from '../../types/constants';
+import { BrandLogo } from '../ui/FlatUI';
 import './Footer.css';
 
 export default function Footer() {
@@ -8,44 +8,33 @@ export default function Footer() {
       <div className="footer-inner">
         <div className="footer-grid">
           <div className="footer-brand-col">
-            <div className="footer-brand">
-              <img src={LOGO_URL} alt="Assignly AI" className="footer-logo" />
-              <span className="footer-brand-name">Assignly AI</span>
-            </div>
-            <p className="footer-tagline">AI-powered workforce intelligence for the modern enterprise.</p>
+            <BrandLogo size={26} />
+            <p className="footer-tagline">Right Task, Right Person, Right Time — Powered by AI.</p>
+            <p className="footer-note">
+              Final Year Project: Intelligent Task Allocation &amp; Workforce Management System.
+            </p>
           </div>
 
           <div className="footer-col">
-            <h4 className="footer-col-title">Product</h4>
-            <Link to="/#features" className="footer-link">Features</Link>
-            <Link to="/#ai-intelligence" className="footer-link">AI Intelligence</Link>
-            <Link to="/#how-it-works" className="footer-link">How It Works</Link>
-            <Link to="/#pricing" className="footer-link">Pricing</Link>
-          </div>
-
-          <div className="footer-col">
-            <h4 className="footer-col-title">Company</h4>
-            <Link to="/about" className="footer-link">About</Link>
-            <Link to="/contact" className="footer-link">Contact</Link>
-            <Link to="/faq" className="footer-link">FAQ</Link>
-          </div>
-
-          <div className="footer-col">
-            <h4 className="footer-col-title">Account</h4>
+            <h4 className="footer-col-title">Quick Links</h4>
+            <a href="/#features" className="footer-link">Features</a>
+            <a href="/#how-it-works" className="footer-link">How It Works</a>
+            <a href="/#comparison" className="footer-link">Comparison</a>
+            <a href="/#pricing" className="footer-link">Pricing</a>
             <Link to="/login" className="footer-link">Login</Link>
-            <Link to="/signup" className="footer-link">Sign Up</Link>
+            <Link to="/register" className="footer-link">Get Started</Link>
           </div>
 
           <div className="footer-col">
-            <h4 className="footer-col-title">Legal</h4>
-            <Link to="/privacy" className="footer-link">Privacy Policy</Link>
-            <Link to="/terms" className="footer-link">Terms of Service</Link>
+            <h4 className="footer-col-title">FYP &amp; Contact</h4>
+            <span className="footer-meta">Department of Computer Science / Software Engineering</span>
+            <span className="footer-meta">Email: contact@assignly-fyp.local</span>
+            <span className="footer-meta">Demo Mode: Client-side mock data</span>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <img src={LOGO_URL} alt="" className="footer-bottom-logo" />
-          <p className="footer-copyright">© 2024 Assignly AI. Workforce intelligence for the modern enterprise.</p>
+          <p className="footer-copyright">© {new Date().getFullYear()} Assignly (FYP). All rights reserved.</p>
         </div>
       </div>
     </footer>

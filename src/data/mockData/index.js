@@ -34,6 +34,17 @@ export const mockUsers = [
     phone: '+1 555-0103',
     joinDate: '2022-09-01',
   },
+  {
+    id: 'u4',
+    name: 'Hira Siddiqui',
+    email: 'admin@assignly.ai',
+    role: ROLES.ADMIN,
+    title: 'System Administrator',
+    department: 'Operations',
+    avatar: AVATAR_URLS.sara,
+    phone: '+1 555-0104',
+    joinDate: '2022-01-10',
+  },
 ];
 
 export const mockEmployees = [

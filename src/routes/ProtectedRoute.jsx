@@ -6,13 +6,18 @@ export default function ProtectedRoute({ children, allowedRoles }) {
 
   if (loading) {
     return (
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        height: '100vh', background: 'var(--background)',
-      }}>
-        <div style={{ textAlign: 'center' }}>
-          <span className="material-symbols-outlined animate-spin-slow" style={{ fontSize: 48, color: 'var(--primary)' }}>progress_activity</span>
-          <p style={{ marginTop: 16, color: 'var(--on-surface-variant)' }}>Loading...</p>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '100vh',
+          background: 'var(--bg-app)',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+          <span className="skeleton" style={{ width: 32, height: 32, borderRadius: 6 }} />
+          <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>Loading workspace...</p>
         </div>
       </div>
     );

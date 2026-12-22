@@ -1,80 +1,96 @@
 import { useApp } from '../../context/AppContext';
 import { ALL_SKILLS } from '../../types/constants';
+import { ProgressBar } from '../../components/ui/FlatUI';
 import './ManagerDashboard.css';
 
 export default function SkillsIntelligence() {
   const { employees } = useApp();
+  const activeEmployees = employees.filter(e => e.status !== 'deactivated');
 
-  // Aggregate skills distribution
-  const skillStats = ALL_SKILLS.slice(0, 10).map(skillName => {
-    const qualifiedEmployees = employees.filter(e => e.skills?.some(s => s.name.toLowerCase() === skillName.toLowerCase()));
-    const avgProficiency = qualifiedEmployees.length > 0
-      ? Math.round(qualifiedEmployees.reduce((acc, e) => {
-          const s = e.skills.find(sk => sk.name.toLowerCase() === skillName.toLowerCase());
-          return acc + (s?.proficiency || 0);
-        }, 0) / qualifiedEmployees.length)
+  const skillStats = ALL_SKILLS.slice(0, 12).map(skillName => {
+    const qualified = activeEmployees.filter(e =>
+      (e.skills || []).some(s => s.name.toLowerCase() === skillName.toLowerCase())
+    );
+    const avgProficiency = qualified.length > 0
+      ? Math.round(
+          qualified.reduce((acc, e) => {
+            const sk = e.skills.find(s => s.name.toLowerCase() === skillName.toLowerCase());
+            return acc + (sk?.proficiency || 0);
+          }, 0) / qualified.length
+        )
       : 0;
-
-    return {
-      name: skillName,
-      count: qualifiedEmployees.length,
-      avgProficiency,
-    };
+    return { name: skillName, count: qualified.length, avgProficiency };
   });
+
+  const scarceSkills = skillStats.filter(s => s.count <= 1);
 
   return (
     <div className="manager-dashboard">
-      <div className="dashboard-banner">
+      <div className="page-header">
         <div>
-          <h1 className="text-display-lg" style={{ fontSize: 28 }}>Skills Intelligence & Coverage</h1>
-          <p className="text-body-md" style={{ color: 'var(--on-surface-variant)', marginTop: 4 }}>
-            Organization-wide skill vector catalog, proficiency scores, and skill gap analysis.
+          <h1 className="page-title">Skills Intelligence &amp; Coverage</h1>
+          <p className="page-header-subtitle">
+            Team skill distribution, average proficiency, and single-point-of-failure bottlenecks.
           </p>
         </div>
       </div>
 
-      <div className="grid-2">
+      <div className="grid-2" style={{ alignItems: 'start' }}>
         <div className="card">
-          <h2 className="text-headline-md" style={{ fontSize: 18, marginBottom: 16 }}>Skill Coverage Catalog</h2>
+          <h2 className="section-heading" style={{ marginBottom: 14 }}>Skill Coverage Catalog</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {skillStats.map(s => (
               <div key={s.name} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span className="text-body-sm" style={{ fontWeight: 600 }}>{s.name}</span>
-                  <span className="text-caption">{s.count} Qualified • {s.avgProficiency}% Avg Proficiency</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                  <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{s.name}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {s.count} qualified · {s.avgProficiency}% avg
+                  </span>
                 </div>
-                <div className="progress-bar">
-                  <div className="progress-bar-fill ai" style={{ width: `${s.avgProficiency}%` }} />
-                </div>
+                <ProgressBar
+                  value={s.avgProficiency}
+                  tone={s.count === 0 ? 'muted' : s.count === 1 ? 'warning' : 'primary'}
+                  showLabel={false}
+                  small
+                />
               </div>
             ))}
           </div>
         </div>
 
-        <div className="card-ai">
-          <h2 className="text-headline-md" style={{ fontSize: 18, marginBottom: 12 }}>
-            <span className="material-symbols-outlined filled" style={{ color: 'var(--tertiary)', marginRight: 8 }}>psychology</span>
-            AI Skill Gap Insights
-          </h2>
-          <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
-            Based on upcoming Q4 roadmap tasks, your organization has key skill bottlenecks:
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <h2 className="section-heading">Scarce Skills &amp; Bottlenecks</h2>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            Skills with 0–1 qualified team members may cause assignment bottlenecks during peak sprints.
           </p>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 16 }}>
-            <div className="card" style={{ padding: 12, background: 'var(--surface-container-lowest)' }}>
-              <div className="text-body-sm" style={{ fontWeight: 600, color: 'var(--error)' }}>D3.js / Data Visualization</div>
-              <div className="text-caption" style={{ color: 'var(--on-surface-variant)', marginTop: 2 }}>
-                Only 1 engineer (Ahmed Khan) has high proficiency (88%). High risk of bottleneck for analytics tasks.
+          {scarceSkills.length === 0 ? (
+            <div className="callout-info">All tracked skills currently have 2+ team members.</div>
+          ) : (
+            scarceSkills.map(s => (
+              <div
+                key={s.name}
+                style={{
+                  padding: 12,
+                  border: '1px solid var(--border-default)',
+                  borderLeft: `3px solid ${s.count === 0 ? 'var(--danger)' : 'var(--warning)'}`,
+                  borderRadius: 6,
+                  background: 'var(--bg-app)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 14, color: 'var(--text-primary)' }}>{s.name}</strong>
+                  <span className={`badge ${s.count === 0 ? 'badge-danger' : 'badge-warning'}`}>
+                    {s.count === 0 ? 'Gap (0)' : 'Single Owner (1)'}
+                  </span>
+                </div>
+                <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
+                  {s.count === 0
+                    ? 'No team member lists this skill yet. Consider hiring or cross-training.'
+                    : 'Only 1 team member holds this skill. Consider pairing for knowledge transfer.'}
+                </p>
               </div>
-            </div>
-
-            <div className="card" style={{ padding: 12, background: 'var(--surface-container-lowest)' }}>
-              <div className="text-body-sm" style={{ fontWeight: 600, color: 'var(--warning)' }}>Kubernetes / Cloud Infra</div>
-              <div className="text-caption" style={{ color: 'var(--on-surface-variant)', marginTop: 2 }}>
-                Only Bilal Siddiqui currently handles Cloud tasks. Recommended cross-training for Backend team.
-              </div>
-            </div>
-          </div>
+            ))
+          )}
         </div>
       </div>
     </div>

@@ -141,6 +141,7 @@ export function AuthProvider({ children }) {
       case ROLES.MANAGER: return '/manager/dashboard';
       case ROLES.TEAM_LEAD: return '/team-lead/dashboard';
       case ROLES.EMPLOYEE: return '/employee/dashboard';
+      case ROLES.ADMIN: return '/admin/dashboard';
       default: return '/login';
     }
   };
