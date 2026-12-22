@@ -1,6 +1,6 @@
 import { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 import { mockTasks, mockEmployees, mockNotifications, mockTeams, mockProjects, mockUsers } from '../data/mockData';
-import { TASK_STATUS, SCHEMA_VERSION, USER_EMPLOYEE_MAP, ROLES, AVATAR_URLS } from '../types/constants';
+import { TASK_STATUS, SCHEMA_VERSION, USER_EMPLOYEE_MAP, ROLES, AVATAR_URLS, DEFAULT_SKILL_CATEGORIES, DEFAULT_WORKING_CALENDAR } from '../types/constants';
 
 const AppContext = createContext(null);
 
@@ -29,8 +29,22 @@ function appReducer(state, action) {
       return { ...state, employees: state.employees.map(e => e.id === action.payload.id ? { ...e, ...action.payload } : e) };
     case 'SET_TEAMS':
       return { ...state, teams: action.payload };
+    case 'ADD_TEAM':
+      return { ...state, teams: [...state.teams, action.payload] };
     case 'UPDATE_TEAM':
       return { ...state, teams: state.teams.map(t => t.id === action.payload.id ? { ...t, ...action.payload } : t) };
+    case 'DELETE_TEAM':
+      return { ...state, teams: state.teams.filter(t => t.id !== action.payload) };
+    case 'SET_SKILL_CATEGORIES':
+      return { ...state, skillCategories: action.payload };
+    case 'SET_WORKING_CALENDAR':
+      return { ...state, workingCalendar: action.payload };
+    case 'SET_REASSIGNMENT_HISTORY':
+      return { ...state, reassignmentHistory: action.payload };
+    case 'ADD_REASSIGNMENT_HISTORY':
+      return { ...state, reassignmentHistory: [action.payload, ...state.reassignmentHistory] };
+    case 'DISMISS_RISK':
+      return { ...state, dismissedRisks: [...state.dismissedRisks, action.payload] };
     case 'SET_PROJECTS':
       return { ...state, projects: action.payload };
     case 'SET_NOTIFICATIONS':
@@ -60,6 +74,20 @@ const initialState = {
   notifications: [],
   teamChatMessages: [],
   searchQuery: '',
+  skillCategories: DEFAULT_SKILL_CATEGORIES,
+  workingCalendar: DEFAULT_WORKING_CALENDAR,
+  reassignmentHistory: [
+    {
+      id: 'rh-1',
+      taskId: 'task-4',
+      taskTitle: 'Design System Audit',
+      fromName: 'Sara Chen',
+      toName: 'Fatima Noor',
+      reason: 'Balanced workload and stronger Figma/UI-UX skill alignment.',
+      date: '2024-10-16T15:00:00',
+    },
+  ],
+  dismissedRisks: [],
 };
 
 export function AppProvider({ children }) {
@@ -91,6 +119,12 @@ export function AppProvider({ children }) {
     dispatch({ type: 'SET_PROJECTS', payload: mockProjects });
     dispatch({ type: 'SET_NOTIFICATIONS', payload: savedNotifications ? JSON.parse(savedNotifications) : mockNotifications });
     dispatch({ type: 'SET_CHAT_MESSAGES', payload: savedChat ? JSON.parse(savedChat) : initialChatMessages });
+    const savedCats = localStorage.getItem('assignly_skill_categories');
+    const savedCal = localStorage.getItem('assignly_working_calendar');
+    const savedHistory = localStorage.getItem('assignly_reassignment_history');
+    if (savedCats) dispatch({ type: 'SET_SKILL_CATEGORIES', payload: JSON.parse(savedCats) });
+    if (savedCal) dispatch({ type: 'SET_WORKING_CALENDAR', payload: JSON.parse(savedCal) });
+    if (savedHistory) dispatch({ type: 'SET_REASSIGNMENT_HISTORY', payload: JSON.parse(savedHistory) });
   }, []);
 
   // Persist tasks
@@ -796,14 +830,151 @@ export function AppProvider({ children }) {
     };
   }, [state.tasks, state.employees, state.projects]);
 
+  // ─── Task Comments, Blockers, Reviews & Admin helpers ───
+
+  const addTaskComment = useCallback((taskId, comment) => {
+    const task = state.tasks.find(t => t.id === taskId);
+    if (!task) return;
+    const entry = {
+      id: `c-${Date.now()}`,
+      userId: comment.userId || 'u1',
+      userName: comment.userName || 'Member',
+      type: comment.type || 'comment',
+      text: comment.text,
+      createdAt: new Date().toISOString(),
+    };
+    dispatch({
+      type: 'UPDATE_TASK',
+      payload: { id: taskId, comments: [...(task.comments || []), entry] },
+    });
+  }, [state.tasks]);
+
+  const reportTaskBlocker = useCallback((taskId, reason, userInfo = {}) => {
+    const task = state.tasks.find(t => t.id === taskId);
+    if (!task) return;
+    const now = new Date().toISOString();
+    dispatch({
+      type: 'UPDATE_TASK',
+      payload: {
+        id: taskId,
+        status: TASK_STATUS.BLOCKED,
+        blockerReason: reason,
+        comments: [
+          ...(task.comments || []),
+          { id: `c-${Date.now()}`, userId: userInfo.id || 'u3', userName: userInfo.name || 'Employee', type: 'blocker', text: `Blocker reported: ${reason}`, createdAt: now },
+        ],
+        activityHistory: [
+          ...(task.activityHistory || []),
+          { action: 'blocked', by: userInfo.id || 'u3', at: now, details: `Blocker reported: ${reason}` },
+        ],
+      },
+    });
+    addNotification({
+      type: 'high_risk',
+      title: 'Blocker Reported',
+      message: `"${task.title}" is blocked: ${reason}`,
+      link: `/tasks/${taskId}`,
+      forRole: 'manager',
+    });
+  }, [state.tasks, addNotification]);
+
+  const submitTaskReview = useCallback((taskId, feedback) => {
+    const task = state.tasks.find(t => t.id === taskId);
+    if (!task) return;
+    dispatch({
+      type: 'UPDATE_TASK',
+      payload: {
+        id: taskId,
+        feedback: {
+          ...feedback,
+          reviewedAt: new Date().toISOString(),
+        },
+      },
+    });
+  }, [state.tasks]);
+
+  const addReassignmentHistory = useCallback((entry) => {
+    const item = { id: `rh-${Date.now()}`, date: new Date().toISOString(), ...entry };
+    dispatch({ type: 'ADD_REASSIGNMENT_HISTORY', payload: item });
+    const next = [item, ...state.reassignmentHistory];
+    localStorage.setItem('assignly_reassignment_history', JSON.stringify(next));
+  }, [state.reassignmentHistory]);
+
+  const dismissRiskAlert = useCallback((taskId) => {
+    dispatch({ type: 'DISMISS_RISK', payload: taskId });
+  }, []);
+
+  const addEmployee = useCallback((empData) => {
+    const newEmp = {
+      id: `e${Date.now()}`,
+      name: empData.name,
+      email: empData.email,
+      title: empData.title || 'Software Engineer',
+      department: empData.department || 'Engineering',
+      avatar: empData.avatar || null,
+      teamId: empData.teamId || 't1',
+      skills: empData.skills || [],
+      workload: Number(empData.workload) || 0,
+      capacity: Number(empData.capacity) || 40,
+      activeTasks: 0,
+      completedTasks: 0,
+      performance: { quality: 85, timeliness: 85, reliability: 85, overall: 85, rating: 4.3 },
+      availability: Math.max(0, 100 - (Number(empData.workload) || 0)),
+      experience: Number(empData.experience) || 2,
+      similarTasksCompleted: 0,
+      leadershipScore: 60,
+      status: 'available',
+      leaveStatus: empData.leaveStatus || 'Active',
+    };
+    dispatch({ type: 'ADD_EMPLOYEE', payload: newEmp });
+    return newEmp;
+  }, []);
+
+  const updateEmployeeProfile = useCallback((empId, updates) => {
+    dispatch({ type: 'UPDATE_EMPLOYEE', payload: { id: empId, ...updates } });
+  }, []);
+
+  const addTeam = useCallback((teamData) => {
+    const newTeam = {
+      id: `t${Date.now()}`,
+      name: teamData.name,
+      department: teamData.department || 'Engineering',
+      lead: teamData.lead || null,
+      members: teamData.members || [],
+      activeProjects: 0,
+      completedProjects: 0,
+    };
+    dispatch({ type: 'ADD_TEAM', payload: newTeam });
+    return newTeam;
+  }, []);
+
+  const deleteTeam = useCallback((teamId) => {
+    dispatch({ type: 'DELETE_TEAM', payload: teamId });
+  }, []);
+
+  const updateSkillCategories = useCallback((nextCategories) => {
+    dispatch({ type: 'SET_SKILL_CATEGORIES', payload: nextCategories });
+    localStorage.setItem('assignly_skill_categories', JSON.stringify(nextCategories));
+  }, []);
+
+  const updateWorkingCalendar = useCallback((nextCalendar) => {
+    dispatch({ type: 'SET_WORKING_CALENDAR', payload: nextCalendar });
+    localStorage.setItem('assignly_working_calendar', JSON.stringify(nextCalendar));
+  }, []);
+
   return (
     <AppContext.Provider value={{
       ...state,
       addTask, updateTask, updateTaskProgress,
+      addTaskComment, reportTaskBlocker, submitTaskReview,
       assignTaskIndividual, assignTaskTeam, reassignTask,
+      addReassignmentHistory, dismissRiskAlert,
       startTask, pauseTask, resumeTask,
       submitTaskForReview, approveTask, requestRevision,
+      addEmployee, updateEmployeeProfile,
+      addTeam, deleteTeam,
       addTeamMember, removeTeamMember, sendTeamChatMessage,
+      updateSkillCategories, updateWorkingCalendar,
       calculateProjectProgress,
       addNotification, markNotificationRead, markAllNotificationsRead,
       getEmployeeById, getTaskById, getTeamById, getProjectById,

@@ -2,263 +2,255 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { calculateRiskLevel, getRiskExplanation } from '../../utils/aiEngine';
+import { Avatar, WorkloadBar, ProgressBar, StatusBadge, RiskBadge, EmptyState } from '../../components/ui/FlatUI';
 import './ManagerDashboard.css';
 
 export default function ManagerDashboard() {
   const { user } = useAuth();
-  const { tasks, employees, teams } = useApp();
+  const { tasks, employees } = useApp();
 
-  const totalTasks = tasks.length;
-  const activeTasks = tasks.filter(t => t.status === 'In Progress' || t.status === 'Assigned').length;
-  const completedTasks = tasks.filter(t => t.status === 'Completed').length;
-  const atRiskTasks = tasks.filter(t => calculateRiskLevel(t) === 'High');
+  const openTasks = tasks.filter(t => t.status !== 'Completed');
+  const unassignedTasks = tasks.filter(t => !t.assignedTo && !t.teamMembers && t.status === 'To Do');
+  const reviewTasks = tasks.filter(t => t.status === 'Under Review');
+  const atRiskTasks = tasks.filter(t => calculateRiskLevel(t) === 'High' && t.status !== 'Completed');
+  const pendingApprovals = unassignedTasks.length + reviewTasks.length;
 
   const avgWorkload = Math.round(
     employees.reduce((acc, e) => acc + (e.workload || 0), 0) / (employees.length || 1)
   );
 
-  const pendingRecommendations = tasks.filter(t => t.status === 'Recommended' || t.status === 'Analyzed');
+  const activeTasks = tasks.filter(t => t.status !== 'Completed').slice(0, 7);
 
   return (
     <div className="manager-dashboard">
-      {/* Header Banner */}
       <div className="dashboard-banner">
         <div>
-          <h1 className="text-display-lg" style={{ fontSize: 28, lineHeight: '36px' }}>
-            Welcome back, {user?.name || 'Alex'} 👋
-          </h1>
-          <p className="text-body-md" style={{ color: 'var(--on-surface-variant)', marginTop: 4 }}>
-            Here is your workforce intelligence summary for today.
+          <h1 className="page-title">Manager Dashboard</h1>
+          <p className="page-header-subtitle">
+            Welcome back, {user?.name || 'Manager'}. Monitor active tasks, workload balance, and pending decisions.
           </p>
         </div>
         <div className="dashboard-banner-actions">
+          <Link to="/manager/risks" className="btn btn-secondary">
+            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>warning</span>
+            Risk Alerts ({atRiskTasks.length})
+          </Link>
           <Link to="/manager/tasks/new" className="btn btn-primary">
             <span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>
             New Task
           </Link>
-          <Link to="/manager/ai-recommendations" className="btn btn-ai">
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>auto_awesome</span>
-            AI Insights
-          </Link>
         </div>
       </div>
 
-      {/* Metric Cards Grid */}
-      <div className="metrics-grid">
-        <div className="metric-card card">
-          <div className="metric-card-header">
-            <span className="text-caption" style={{ color: 'var(--on-surface-variant)', textTransform: 'uppercase' }}>Total Tasks</span>
-            <span className="material-symbols-outlined" style={{ color: 'var(--primary)' }}>assignment</span>
+      {/* 1. Top KPI Row */}
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <div className="kpi-card-top">
+            <span className="kpi-label">Open Tasks</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--primary)' }}>assignment</span>
           </div>
-          <div className="metric-card-value text-display-lg" style={{ fontSize: 32 }}>{totalTasks}</div>
-          <div className="metric-card-footer">
-            <span className="text-caption" style={{ color: 'var(--success)' }}>{activeTasks} Active</span>
-            <span className="text-caption" style={{ color: 'var(--on-surface-variant)' }}>• {completedTasks} Completed</span>
-          </div>
-        </div>
-
-        <div className="metric-card card">
-          <div className="metric-card-header">
-            <span className="text-caption" style={{ color: 'var(--on-surface-variant)', textTransform: 'uppercase' }}>Team Workload</span>
-            <span className="material-symbols-outlined" style={{ color: 'var(--tertiary)' }}>query_stats</span>
-          </div>
-          <div className="metric-card-value text-display-lg" style={{ fontSize: 32 }}>{avgWorkload}%</div>
-          <div className="metric-card-footer">
-            <div className="progress-bar" style={{ marginTop: 4 }}>
-              <div className="progress-bar-fill ai" style={{ width: `${avgWorkload}%` }} />
-            </div>
+          <div className="kpi-value">{openTasks.length}</div>
+          <div className="kpi-meta">
+            <span>+2 this week (sample)</span>
+            <Link to="/manager/tasks" style={{ color: 'var(--primary)', fontWeight: 500 }}>View</Link>
           </div>
         </div>
 
-        <div className="metric-card card">
-          <div className="metric-card-header">
-            <span className="text-caption" style={{ color: 'var(--on-surface-variant)', textTransform: 'uppercase' }}>Active Employees</span>
-            <span className="material-symbols-outlined" style={{ color: 'var(--secondary)' }}>groups</span>
+        <div className="kpi-card">
+          <div className="kpi-card-top">
+            <span className="kpi-label">Avg. Team Workload</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--text-muted)' }}>speed</span>
           </div>
-          <div className="metric-card-value text-display-lg" style={{ fontSize: 32 }}>{employees.length}</div>
-          <div className="metric-card-footer">
-            <span className="text-caption" style={{ color: 'var(--on-surface-variant)' }}>
-              {employees.filter(e => e.workload <= 70).length} Available for Assignment
-            </span>
-          </div>
+          <div className="kpi-value">{avgWorkload}%</div>
+          <WorkloadBar value={avgWorkload} showLabel={false} small />
         </div>
 
-        <div className="metric-card card">
-          <div className="metric-card-header">
-            <span className="text-caption" style={{ color: 'var(--on-surface-variant)', textTransform: 'uppercase' }}>At-Risk Tasks</span>
-            <span className="material-symbols-outlined" style={{ color: 'var(--error)' }}>warning</span>
+        <div className="kpi-card">
+          <div className="kpi-card-top">
+            <span className="kpi-label">At-Risk Tasks</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--danger)' }}>warning</span>
           </div>
-          <div className="metric-card-value text-display-lg" style={{ fontSize: 32, color: atRiskTasks.length > 0 ? 'var(--error)' : 'var(--on-surface)' }}>
+          <div className="kpi-value" style={{ color: atRiskTasks.length > 0 ? 'var(--danger)' : 'var(--text-primary)' }}>
             {atRiskTasks.length}
           </div>
-          <div className="metric-card-footer">
-            <span className="text-caption" style={{ color: atRiskTasks.length > 0 ? 'var(--error)' : 'var(--success)' }}>
-              {atRiskTasks.length > 0 ? 'Requires attention' : 'All tasks on schedule'}
-            </span>
+          <div className="kpi-meta">
+            {atRiskTasks.length > 0 ? (
+              <span className="badge badge-danger">Needs Review</span>
+            ) : (
+              <span className="badge badge-success">On Track</span>
+            )}
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-card-top">
+            <span className="kpi-label">Pending Approvals</span>
+            <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--warning)' }}>fact_check</span>
+          </div>
+          <div className="kpi-value">{pendingApprovals}</div>
+          <div className="kpi-meta">
+            <span>{unassignedTasks.length} unassigned · {reviewTasks.length} review</span>
+            <Link to="/manager/ai-recommendations" style={{ color: 'var(--primary)', fontWeight: 500 }}>Review</Link>
           </div>
         </div>
       </div>
 
-      {/* Main Grid: Tasks & AI Insights */}
-      <div className="dashboard-content-grid">
-        {/* Left Column: Tasks Overview */}
-        <div className="dashboard-col-left">
-          {/* Priority Tasks Table */}
-          <div className="dashboard-card card">
-            <div className="dashboard-card-header">
-              <h2 className="text-headline-md" style={{ fontSize: 18 }}>Active & Priority Tasks</h2>
-              <Link to="/manager/tasks" className="text-body-sm" style={{ color: 'var(--primary)' }}>View All →</Link>
-            </div>
-            <div className="table-responsive">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Task Name</th>
-                    <th>Priority</th>
-                    <th>Status</th>
-                    <th>Assignee</th>
-                    <th>Progress</th>
-                    <th>Risk</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tasks.slice(0, 6).map(task => {
-                    const assignee = employees.find(e => e.id === task.assignedTo);
-                    const risk = calculateRiskLevel(task);
-                    return (
-                      <tr key={task.id}>
-                        <td>
-                          <Link to={`/manager/tasks/${task.id}`} style={{ fontWeight: 600, color: 'var(--on-surface)' }}>
-                            {task.title}
-                          </Link>
-                        </td>
-                        <td>
-                          <span className={`badge badge-${task.priority.toLowerCase()}`}>{task.priority}</span>
-                        </td>
-                        <td>
-                          <span className="text-caption">{task.status}</span>
-                        </td>
-                        <td>
-                          {assignee ? (
-                            <div className="user-pill">
-                              <img src={assignee.avatar} alt={assignee.name} className="user-avatar-sm" />
-                              <span className="text-body-sm">{assignee.name}</span>
-                            </div>
-                          ) : (
-                            <span className="text-caption" style={{ color: 'var(--outline)' }}>Unassigned</span>
-                          )}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <div className="progress-bar" style={{ width: 60 }}>
-                              <div className="progress-bar-fill" style={{ width: `${task.progress}%` }} />
-                            </div>
-                            <span className="text-caption">{task.progress}%</span>
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`badge badge-${risk.toLowerCase()}`}>{risk}</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+      {/* 2. Main Split: 65% Active Tasks Table / 35% AI Alerts & Pending Decisions */}
+      <div className="dashboard-main-split">
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="dashboard-card-header" style={{ padding: '16px 16px 0', marginBottom: 12 }}>
+            <h2 className="section-heading">Active Tasks</h2>
+            <Link to="/manager/tasks" style={{ fontSize: 13, color: 'var(--primary)', fontWeight: 500 }}>
+              View all tasks →
+            </Link>
           </div>
-
-          {/* Team Workload Distribution */}
-          <div className="dashboard-card card" style={{ marginTop: 24 }}>
-            <div className="dashboard-card-header">
-              <h2 className="text-headline-md" style={{ fontSize: 18 }}>Team Capacity & Workload</h2>
-              <Link to="/manager/workload" className="text-body-sm" style={{ color: 'var(--primary)' }}>Workload Intelligence →</Link>
-            </div>
-            <div className="workload-list">
-              {employees.slice(0, 5).map(emp => (
-                <div key={emp.id} className="workload-item">
-                  <div className="workload-user">
-                    <img src={emp.avatar} alt={emp.name} className="user-avatar-md" />
-                    <div>
-                      <div className="text-body-sm" style={{ fontWeight: 600 }}>{emp.name}</div>
-                      <div className="text-caption" style={{ color: 'var(--on-surface-variant)' }}>{emp.title}</div>
-                    </div>
-                  </div>
-                  <div className="workload-bar-wrap">
-                    <div className="workload-bar-label">
-                      <span className="text-caption" style={{ color: 'var(--on-surface-variant)' }}>{emp.activeTasks} Active Tasks</span>
-                      <span className="text-body-sm" style={{ fontWeight: 600 }}>{emp.workload}%</span>
-                    </div>
-                    <div className="progress-bar">
-                      <div
-                        className={`progress-bar-fill ${emp.workload > 80 ? 'danger' : ''}`}
-                        style={{
-                          width: `${emp.workload}%`,
-                          background: emp.workload > 80 ? 'var(--error)' : emp.workload > 60 ? 'var(--warning)' : 'var(--primary)'
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+          <div className="table-responsive">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Task Title</th>
+                  <th>Assignee</th>
+                  <th>Required Skill</th>
+                  <th style={{ minWidth: 120 }}>Progress</th>
+                  <th>Status</th>
+                  <th>Deadline</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activeTasks.map(task => {
+                  const assignee = employees.find(e => e.id === task.assignedTo);
+                  const risk = calculateRiskLevel(task);
+                  return (
+                    <tr key={task.id}>
+                      <td>
+                        <Link
+                          to={`/tasks/${task.id}`}
+                          style={{ fontWeight: 600, color: 'var(--text-primary)' }}
+                        >
+                          {task.title}
+                        </Link>
+                      </td>
+                      <td>
+                        {assignee ? (
+                          <div className="user-pill">
+                            <Avatar src={assignee.avatar} name={assignee.name} size="sm" />
+                            <span style={{ color: 'var(--text-primary)' }}>{assignee.name}</span>
+                          </div>
+                        ) : task.teamMembers ? (
+                          <span className="badge badge-info">Team ({task.teamMembers.length})</span>
+                        ) : (
+                          <Link to={`/manager/recommendations/${task.id}`} style={{ color: 'var(--primary)', fontSize: 13, fontWeight: 500 }}>
+                            Assign →
+                          </Link>
+                        )}
+                      </td>
+                      <td>
+                        {task.requiredSkills?.[0] ? (
+                          <span className="skill-chip">{task.requiredSkills[0]}</span>
+                        ) : '—'}
+                      </td>
+                      <td>
+                        <ProgressBar value={task.progress} tone={risk === 'High' ? 'danger' : 'primary'} small />
+                      </td>
+                      <td>
+                        <StatusBadge status={task.status} />
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>
+                        {task.deadline || '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
 
-        {/* Right Column: AI Insights & Alerts */}
-        <div className="dashboard-col-right">
-          {/* AI Insights Card */}
-          <div className="dashboard-card card-ai">
-            <div className="ai-card-badge">
-              <span className="material-symbols-outlined" style={{ fontSize: 16 }}>auto_awesome</span>
-              AI RECOMMENDATIONS PENDING
-            </div>
-            <h3 className="text-headline-md" style={{ fontSize: 18, marginTop: 12 }}>Build Analytics Dashboard</h3>
-            <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)', marginTop: 4 }}>
-              Top recommendation: <strong>Ahmed Khan</strong> with <strong>91% match score</strong>.
-            </p>
-            <div className="ai-top-candidate" style={{ marginTop: 16 }}>
-              <img src={employees[0]?.avatar} alt="Ahmed" className="user-avatar-lg" />
-              <div>
-                <div className="text-body-md" style={{ fontWeight: 600 }}>{employees[0]?.name}</div>
-                <div className="text-caption" style={{ color: 'var(--on-surface-variant)' }}>Senior Frontend Engineer</div>
-                <span className="badge badge-primary" style={{ marginTop: 4 }}>91% Confidence</span>
-              </div>
-            </div>
-            <Link to="/manager/ai-recommendations" className="btn btn-ai" style={{ width: '100%', marginTop: 16 }}>
-              Review Recommendation →
+        <div className="card">
+          <div className="dashboard-card-header">
+            <h2 className="section-heading">AI Alerts &amp; Decisions</h2>
+            <Link to="/manager/risks" style={{ fontSize: 13, color: 'var(--primary)', fontWeight: 500 }}>
+              Risk Center
             </Link>
           </div>
-
-          {/* At-Risk Alerts Panel */}
-          <div className="dashboard-card card" style={{ marginTop: 24 }}>
-            <div className="dashboard-card-header">
-              <h2 className="text-headline-md" style={{ fontSize: 18, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span className="material-symbols-outlined" style={{ color: 'var(--error)' }}>warning</span>
-                Risk Center
-              </h2>
-              <span className="badge badge-high">{atRiskTasks.length} High Risk</span>
-            </div>
-            <div className="alerts-list">
-              {atRiskTasks.length > 0 ? (
-                atRiskTasks.map(t => (
-                  <div key={t.id} className="alert-item">
-                    <div className="alert-title text-body-sm" style={{ fontWeight: 600 }}>{t.title}</div>
-                    <div className="text-caption" style={{ color: 'var(--error)', marginTop: 2 }}>
-                      {getRiskExplanation(t)}
-                    </div>
-                    <Link to={`/manager/reassign/${t.id}`} className="text-caption" style={{ color: 'var(--primary)', marginTop: 6, display: 'inline-block' }}>
-                      Reassign Task →
-                    </Link>
-                  </div>
-                ))
-              ) : (
-                <div style={{ textAlign: 'center', padding: 24, color: 'var(--on-surface-variant)' }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: 32, color: 'var(--success)' }}>check_circle</span>
-                  <p className="text-body-sm" style={{ marginTop: 8 }}>No high-risk tasks detected!</p>
+          <div className="alerts-list">
+            {unassignedTasks.slice(0, 2).map(t => (
+              <div key={t.id} className="alert-card info">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{t.title}</span>
+                  <span className="badge badge-primary">Match Ready</span>
                 </div>
-              )}
-            </div>
+                <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  Task is unassigned. Review top candidate recommendations and approve assignment.
+                </p>
+                <div style={{ marginTop: 4 }}>
+                  <Link to={`/manager/recommendations/${t.id}`} className="btn btn-secondary btn-sm">
+                    Review
+                  </Link>
+                </div>
+              </div>
+            ))}
+
+            {atRiskTasks.slice(0, 3).map(t => (
+              <div key={t.id} className="alert-card danger">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{t.title}</span>
+                  <RiskBadge risk="High" />
+                </div>
+                <p style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {getRiskExplanation(t)}
+                </p>
+                <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                  <Link to={`/manager/recommendations/${t.id}`} className="btn btn-secondary btn-sm">
+                    Review
+                  </Link>
+                </div>
+              </div>
+            ))}
+
+            {unassignedTasks.length === 0 && atRiskTasks.length === 0 && (
+              <EmptyState
+                icon="check_circle"
+                title="No pending alerts"
+                description="All active tasks are currently assigned and on track."
+              />
+            )}
           </div>
+        </div>
+      </div>
+
+      {/* 3. Bottom Row: Team Workload Horizontal Bars */}
+      <div className="card">
+        <div className="dashboard-card-header">
+          <div>
+            <h2 className="section-heading">Team Workload</h2>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+              Green &lt;50% (Available) · Amber 50–75% (Moderate) · Red &gt;80% (Overloaded)
+            </p>
+          </div>
+          <Link to="/manager/employees" style={{ fontSize: 13, color: 'var(--primary)', fontWeight: 500 }}>
+            Directory →
+          </Link>
+        </div>
+
+        <div className="workload-list">
+          {employees.filter(e => e.status !== 'deactivated').map(emp => (
+            <div key={emp.id} className="workload-row">
+              <div className="workload-row-top">
+                <div className="user-pill">
+                  <Avatar src={emp.avatar} name={emp.name} size="sm" />
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{emp.name}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{emp.title} · {emp.activeTasks} tasks</div>
+                  </div>
+                </div>
+                <span className={`badge ${emp.workload > 80 ? 'badge-danger' : emp.workload >= 50 ? 'badge-warning' : 'badge-success'}`}>
+                  {emp.workload > 80 ? 'Overloaded' : emp.workload >= 50 ? 'Moderate' : 'Available'}
+                </span>
+              </div>
+              <WorkloadBar value={emp.workload} small />
+            </div>
+          ))}
         </div>
       </div>
     </div>

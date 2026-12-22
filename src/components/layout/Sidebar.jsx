@@ -1,22 +1,19 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useApp } from '../../context/AppContext';
-import { LOGO_URL, ROLES } from '../../types/constants';
+import { ROLES, ROLE_LABELS } from '../../types/constants';
+import { BrandLogo, Avatar } from '../ui/FlatUI';
 import './Sidebar.css';
 
 const managerNav = [
   { icon: 'dashboard', label: 'Dashboard', path: '/manager/dashboard' },
-  { icon: 'assignment', label: 'Tasks', path: '/manager/tasks' },
-  { icon: 'groups', label: 'Employees', path: '/manager/employees' },
-  { icon: 'group_work', label: 'Teams', path: '/manager/teams' },
-  { icon: 'auto_awesome', label: 'AI Insights', path: '/manager/ai-recommendations', isAI: true },
-  { icon: 'query_stats', label: 'Workload', path: '/manager/workload' },
-  { icon: 'warning', label: 'Risk Center', path: '/manager/risk-center' },
-  { icon: 'psychology', label: 'Skills', path: '/manager/skills' },
-  { icon: 'bar_chart', label: 'Analytics', path: '/manager/analytics' },
-  { divider: true },
-  { icon: 'notifications', label: 'Notifications', path: '/manager/notifications' },
-  { icon: 'settings', label: 'Settings', path: '/manager/settings' },
+  { icon: 'assignment', label: 'Projects & Tasks', path: '/manager/tasks', end: true },
+  { icon: 'add_task', label: 'Create Task', path: '/manager/tasks/new' },
+  { icon: 'auto_awesome', label: 'AI Recommendations', path: '/manager/ai-recommendations' },
+  { icon: 'account_tree', label: 'Team Assignment', path: '/manager/team-assignment' },
+  { icon: 'groups', label: 'Employees & Skills', path: '/manager/employees' },
+  { icon: 'warning', label: 'Risk & Reassignment', path: '/manager/risks' },
+  { icon: 'bar_chart', label: 'Analytics & Evaluation', path: '/manager/analytics' },
 ];
 
 const teamLeadNav = [
@@ -24,91 +21,150 @@ const teamLeadNav = [
   { icon: 'groups', label: 'My Team', path: '/team-lead/my-team' },
   { icon: 'assignment', label: 'Team Tasks', path: '/team-lead/team-tasks' },
   { icon: 'folder', label: 'Projects', path: '/team-lead/projects' },
-  { icon: 'auto_awesome', label: 'AI Insights', path: '/team-lead/ai-insights', isAI: true },
-  { icon: 'query_stats', label: 'Workload', path: '/team-lead/workload' },
-  { icon: 'trending_up', label: 'Performance', path: '/team-lead/performance' },
-  { divider: true },
-  { icon: 'notifications', label: 'Notifications', path: '/team-lead/notifications' },
-  { icon: 'settings', label: 'Settings', path: '/team-lead/settings' },
+  { icon: 'auto_awesome', label: 'AI Insights', path: '/team-lead/ai-insights' },
+  { icon: 'bar_chart', label: 'Performance', path: '/team-lead/performance' },
 ];
 
 const employeeNav = [
-  { icon: 'dashboard', label: 'Dashboard', path: '/employee/dashboard' },
+  { icon: 'dashboard', label: 'My Dashboard', path: '/employee/dashboard' },
   { icon: 'assignment', label: 'My Tasks', path: '/employee/tasks' },
-  { icon: 'calendar_month', label: 'Calendar', path: '/employee/calendar' },
-  { icon: 'auto_awesome', label: 'AI Insights', path: '/employee/ai-insights', isAI: true },
-  { icon: 'trending_up', label: 'Performance', path: '/employee/performance' },
-  { icon: 'psychology', label: 'Skills', path: '/employee/skills' },
-  { divider: true },
+  { icon: 'person', label: 'My Profile & Skills', path: '/employee/profile' },
   { icon: 'notifications', label: 'Notifications', path: '/employee/notifications' },
-  { icon: 'settings', label: 'Settings', path: '/employee/settings' },
 ];
 
-export default function Sidebar({ collapsed, onToggle }) {
+const adminNav = [
+  { icon: 'dashboard', label: 'Admin Overview', path: '/admin/dashboard' },
+  { icon: 'manage_accounts', label: 'Users & Roles', path: '/admin/users' },
+  { icon: 'groups', label: 'Teams & Departments', path: '/admin/teams' },
+  { icon: 'sell', label: 'Skill Categories', path: '/admin/skills' },
+  { icon: 'calendar_month', label: 'Working Calendars', path: '/admin/calendars' },
+  { icon: 'settings', label: 'System Settings', path: '/admin/settings' },
+];
+
+export default function Sidebar({ mobileOpen, onClose }) {
   const { user, logout } = useAuth();
+  const { getUnreadNotificationCount } = useApp();
   const navigate = useNavigate();
+
+  const unreadCount = getUnreadNotificationCount(user?.role);
 
   const getNavItems = () => {
     switch (user?.role) {
       case ROLES.MANAGER: return managerNav;
       case ROLES.TEAM_LEAD: return teamLeadNav;
       case ROLES.EMPLOYEE: return employeeNav;
+      case ROLES.ADMIN: return adminNav;
       default: return [];
     }
   };
+
+  const basePath =
+    user?.role === ROLES.MANAGER ? '/manager'
+    : user?.role === ROLES.TEAM_LEAD ? '/team-lead'
+    : user?.role === ROLES.ADMIN ? '/admin'
+    : '/employee';
 
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
+  const handleNavClick = () => {
+    if (onClose) onClose();
+  };
+
+  const roleBadgeClass =
+    user?.role === ROLES.MANAGER ? 'badge-primary'
+    : user?.role === ROLES.TEAM_LEAD ? 'badge-warning'
+    : user?.role === ROLES.ADMIN ? 'badge-danger'
+    : 'badge-success';
+
   return (
-    <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
+    <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
       <div className="sidebar-header">
-        <img src={LOGO_URL} alt="Logo" className="sidebar-logo" />
-        {!collapsed && <span className="sidebar-brand">Assignly</span>}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+          <BrandLogo size={28} />
+          <button
+            type="button"
+            className="sidebar-close-btn icon-btn"
+            onClick={onClose}
+            aria-label="Close navigation menu"
+          >
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <span className={`badge ${roleBadgeClass}`} style={{ alignSelf: 'flex-start', marginTop: 10 }}>
+          {ROLE_LABELS[user?.role] || 'User'}
+        </span>
       </div>
 
-      <nav className="sidebar-nav">
-        {getNavItems().map((item, i) => {
-          if (item.divider) return <div key={i} className="sidebar-divider" />;
-          return (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              className={({ isActive }) =>
-                `sidebar-link ${isActive ? 'active' : ''} ${item.isAI ? 'ai-link' : ''}`
-              }
-              title={collapsed ? item.label : undefined}
-            >
-              <span className="material-symbols-outlined sidebar-icon">{item.icon}</span>
-              {!collapsed && <span className="sidebar-label">{item.label}</span>}
-            </NavLink>
-          );
-        })}
+      <nav className="sidebar-nav" aria-label="Sidebar navigation">
+        {getNavItems().map((item) => (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            end={item.end}
+            onClick={handleNavClick}
+            className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+          >
+            <span className="material-symbols-outlined sidebar-icon">{item.icon}</span>
+            <span className="sidebar-label">{item.label}</span>
+          </NavLink>
+        ))}
       </nav>
 
       <div className="sidebar-footer">
-        <div className="sidebar-user" onClick={() => navigate(user?.role === ROLES.MANAGER ? '/manager/profile' : user?.role === ROLES.TEAM_LEAD ? '/team-lead/profile' : '/employee/profile')}>
-          {user?.avatar ? (
-            <img src={user.avatar} alt={user.name} className="sidebar-avatar" />
-          ) : (
-            <div className="sidebar-avatar-placeholder">
-              {user?.name?.charAt(0)}
-            </div>
+        <div className="sidebar-footer-links">
+          {user?.role !== ROLES.EMPLOYEE && (
+            <NavLink
+              to={`${basePath}/notifications`}
+              onClick={handleNavClick}
+              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+            >
+              <span className="material-symbols-outlined sidebar-icon">notifications</span>
+              <span className="sidebar-label">Notifications</span>
+              {unreadCount > 0 && (
+                <span className="sidebar-count-pill">{unreadCount}</span>
+              )}
+            </NavLink>
           )}
-          {!collapsed && (
-            <div className="sidebar-user-info">
-              <span className="sidebar-user-name">{user?.name}</span>
-              <span className="sidebar-user-role">{user?.title}</span>
-            </div>
+          {user?.role !== ROLES.ADMIN && (
+            <NavLink
+              to={`${basePath}/settings`}
+              onClick={handleNavClick}
+              className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+            >
+              <span className="material-symbols-outlined sidebar-icon">settings</span>
+              <span className="sidebar-label">Settings</span>
+            </NavLink>
           )}
         </div>
-        {!collapsed && (
-          <button className="sidebar-logout" onClick={handleLogout} title="Logout">
+
+        <div className="sidebar-user-row">
+          <button
+            type="button"
+            className="sidebar-user-btn"
+            onClick={() => {
+              navigate(user?.role === ROLES.ADMIN ? '/admin/settings' : `${basePath}/profile`);
+              handleNavClick();
+            }}
+          >
+            <Avatar src={user?.avatar} name={user?.name} size="sm" />
+            <div className="sidebar-user-info">
+              <span className="sidebar-user-name truncate">{user?.name || 'Account'}</span>
+              <span className="sidebar-user-role truncate">{user?.title || ROLE_LABELS[user?.role]}</span>
+            </div>
+          </button>
+          <button
+            type="button"
+            className="icon-btn sidebar-logout-btn"
+            onClick={handleLogout}
+            title="Logout"
+            aria-label="Logout"
+          >
             <span className="material-symbols-outlined" style={{ fontSize: 18 }}>logout</span>
           </button>
-        )}
+        </div>
       </div>
     </aside>
   );

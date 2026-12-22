@@ -1,68 +1,49 @@
 .team-tasks-page {
-  padding: var(--space-xl);
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
+  gap: 20px;
 }
 
 .by-member-container {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xl);
-}
-
-.member-tasks-group {
-  padding: var(--space-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
+  gap: 16px;
 }
 
 .member-group-header {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
-  padding-bottom: var(--space-md);
-  border-bottom: 1px solid rgba(195, 198, 214, 0.2);
-}
-
-.member-info {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-}
-
-.member-workload-badge {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border-default);
 }
 
 .member-tasks-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--space-md);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .member-task-card {
-  padding: var(--space-md);
+  background: var(--bg-app);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 8px;
 }
 
-.member-task-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: var(--space-xs);
-  border-top: 1px solid rgba(195, 198, 214, 0.2);
+@media (max-width: 1024px) {
+  .member-tasks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-
-.empty-member-tasks {
-  padding: var(--space-lg);
-  text-align: center;
-  border: 2px dashed var(--outline-variant);
-  border-radius: var(--radius-default);
-  grid-column: 1 / -1;
+@media (max-width: 640px) {
+  .member-tasks-grid {
+    grid-template-columns: 1fr;
+  }
 }

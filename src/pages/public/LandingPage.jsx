@@ -1,137 +1,213 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LOGO_URL } from '../../types/constants';
+import { WorkloadBar } from '../../components/ui/FlatUI';
 import './LandingPage.css';
 
-const features = [
-  { icon: 'auto_awesome', title: 'AI-Powered Task Matching', desc: 'Automatically find the best-suited employee for any task based on skills, workload, and performance.' },
-  { icon: 'balance', title: 'Smart Workload Balancing', desc: 'Distribute work evenly across your team with intelligent capacity tracking and recommendations.' },
-  { icon: 'psychology', title: 'Explainable AI Recommendations', desc: 'Understand exactly why each candidate is recommended with transparent AI reasoning.' },
-  { icon: 'group_work', title: 'Team Task Management', desc: 'Manage complex multi-person projects with skill-based role assignment and progress tracking.' },
-  { icon: 'warning', title: 'Deadline Risk Detection', desc: 'Get early warnings when tasks are at risk of missing deadlines based on progress and workload.' },
-  { icon: 'swap_horiz', title: 'Smart Reassignment', desc: 'When risks are detected, get AI-powered suggestions for reassigning tasks to maintain delivery.' },
-  { icon: 'school', title: 'Skill Gap Detection', desc: 'Identify skill gaps across your organization and make informed hiring and training decisions.' },
-  { icon: 'bar_chart', title: 'Workforce Analytics', desc: 'Gain deep insights into team productivity, skill utilization, and task completion trends.' },
-  { icon: 'trending_up', title: 'Predictive Workforce Planning', desc: 'Forecast future workload and capacity to plan ahead and avoid bottlenecks.' },
+const previewMatches = [
+  { name: 'Sara', role: 'UI/UX Design', load: 20, status: 'Recommended' },
+  { name: 'Ahmed', role: 'Frontend Development', load: 30, status: 'Recommended' },
+  { name: 'Ali', role: 'Backend API', load: 40, status: 'Recommended' },
+  { name: 'Usman', role: 'QA & Testing', load: 85, status: 'High Load', high: true },
 ];
 
-const steps = [
-  { num: '01', title: 'Create a Task', desc: 'Manager enters task details, required skills, priority, estimated effort, and deadline.', icon: 'add_task' },
-  { num: '02', title: 'AI Understands the Task', desc: 'The system analyzes skills, difficulty, effort, priority, and assignment type.', icon: 'neurology' },
-  { num: '03', title: 'AI Analyzes Employees', desc: 'Compare employees based on skills, availability, workload, performance, and experience.', icon: 'person_search' },
-  { num: '04', title: 'Best Candidates Recommended', desc: 'Display match scores, ranked candidates, and detailed recommendation explanations.', icon: 'recommend' },
-  { num: '05', title: 'Manager Approves Assignment', desc: 'Accept recommendation, compare candidates, manually select, or run a What-If simulation.', icon: 'approval' },
-  { num: '06', title: 'Employee Works on Task', desc: 'Employee receives the task, updates progress, and submits completed work.', icon: 'engineering' },
-  { num: '07', title: 'Risk Detection & Smart Decisions', desc: 'System identifies deadline risks, low progress, and employee overload — and suggests reassignment.', icon: 'shield' },
+const manualProblems = [
+  'Time-consuming manual assignment decisions across spreadsheets and chats',
+  'Overloaded employees receiving urgent tasks while others have capacity',
+  'Skill mismatches leading to slower delivery and rework',
+  'Late deliveries caused by undetected progress gaps and tight deadlines',
+  'No clear, auditable reason behind who received each task',
 ];
 
-const faqs = [
-  { q: 'What is Assignly AI?', a: 'Assignly AI is an AI-powered workforce intelligence platform that helps organizations assign the right task to the right employee based on skills, workload, availability, performance, and experience.' },
-  { q: 'How does AI task assignment work?', a: 'When a manager creates a task, our AI engine analyzes the required skills, priority, and effort. It then evaluates all available employees using a weighted scoring algorithm covering skill match, availability, workload, performance, and experience to recommend the best candidates.' },
-  { q: 'How are employees matched with tasks?', a: 'Employees are scored using five weighted factors: Skill Match (40%), Availability (20%), Workload Balance (15%), Performance (15%), and Similar Experience (10%). The system ranks all candidates and provides detailed explanations for each recommendation.' },
-  { q: 'Can managers override AI recommendations?', a: 'Absolutely. Managers can accept the AI recommendation, compare candidates side-by-side, manually select any employee, or run a What-If simulation to see the projected impact of different assignments.' },
-  { q: 'Does Assignly AI support team tasks?', a: 'Yes. For complex projects requiring multiple skill sets, Assignly AI can recommend optimal team compositions with skill coverage analysis, individual workload tracking, and dependency management.' },
-  { q: 'How does workload balancing work?', a: 'The system continuously tracks each employee\'s current workload as a percentage of capacity. When tasks are assigned, workload is automatically recalculated. The system flags employees who are approaching overload and suggests alternatives.' },
-  { q: 'What happens when a task becomes at risk?', a: 'The system monitors progress against deadlines. When a task is detected as at-risk, it generates an alert with the risk reason and recommends alternative candidates for smart reassignment.' },
-  { q: 'What is included in each pricing plan?', a: 'Starter is free for up to 10 members with basic features. Professional ($19/user/mo) adds advanced AI, workload intelligence, and analytics for up to 50 members. Enterprise offers unlimited members, predictive planning, and custom integrations.' },
-  { q: 'Do users need technical knowledge?', a: 'No. Assignly AI is designed for managers, team leads, and employees of all technical backgrounds. The interface is intuitive and all AI recommendations come with plain-language explanations.' },
+const assignlySolutions = [
+  'NLP skill extraction from plain-text task descriptions',
+  'Balanced workload checking against working hours and active tasks',
+  'Explainable recommendations with concise reasons per candidate',
+  'Early deadline-risk alerts based on remaining effort and progress',
+  'Manager-approved reassignment with backup candidate comparison',
+];
+
+const coreFeatures = [
+  {
+    icon: 'psychology',
+    title: 'AI Task Understanding',
+    desc: 'Extracts required skills, complexity, and suggested effort range directly from task descriptions.',
+  },
+  {
+    icon: 'balance',
+    title: 'Skill & Workload Matching',
+    desc: 'Checks verified skills, working hours, leave status, and current capacity before ranking candidates.',
+  },
+  {
+    icon: 'lightbulb',
+    title: 'Explainable Recommendations',
+    desc: 'Shows clear, plain-language reasons why each candidate is ranked—plus any skill or load gap.',
+  },
+  {
+    icon: 'account_tree',
+    title: 'Team Task Decomposition',
+    desc: 'Splits large projects into subtasks with dependencies and suggested assignees per slot.',
+  },
+  {
+    icon: 'warning',
+    title: 'Deadline-Risk Alerts',
+    desc: 'Flags tasks at risk based on current progress, remaining effort, and approaching deadlines.',
+  },
+  {
+    icon: 'swap_horiz',
+    title: 'Smart Reassignment',
+    desc: 'Suggests available backup candidates whenever someone becomes overloaded or unavailable.',
+  },
+];
+
+const workflowSteps = [
+  { num: '01', title: 'Create Task', desc: 'Manager enters title, description, priority, and deadline.' },
+  { num: '02', title: 'AI Analyzes', desc: 'System extracts skills, checks workload, and ranks candidates.' },
+  { num: '03', title: 'Manager Approves', desc: 'Manager reviews explanation and approves or changes match.' },
+  { num: '04', title: 'Track & Learn', desc: 'Progress monitored; completed feedback improves future matches.' },
+];
+
+const exampleRows = [
+  { subtask: 'UI/UX Design', skill: 'UI/UX, Figma', assignee: 'Sara', load: 20, note: 'Available — balanced match' },
+  { subtask: 'Frontend Development', skill: 'React, CSS', assignee: 'Ahmed', load: 30, note: 'Available — strong skill fit' },
+  { subtask: 'Backend API', skill: 'Node.js, REST API', assignee: 'Ali', load: 40, note: 'Available — balanced match' },
+  { subtask: 'Testing', skill: 'QA, Automation', assignee: 'Usman', load: 85, note: 'Flagged: Check capacity or schedule later', flagged: true },
+];
+
+const competitorRows = [
+  { feature: 'NLP Task Skill Extraction', monday: 'Not confirmed', saviom: 'Not confirmed', kantata: 'Not confirmed', assignly: 'Core' },
+  { feature: 'Skill & Workload Matching', monday: 'Partial', saviom: 'Yes', kantata: 'Yes', assignly: 'Core' },
+  { feature: 'Explainable Candidate Reasons', monday: 'Not confirmed', saviom: 'Not confirmed', kantata: 'Not confirmed', assignly: 'Core' },
+  { feature: 'Team Task Decomposition', monday: 'Manual', saviom: 'Planned', kantata: 'Yes', assignly: 'Planned' },
+  { feature: 'Deadline-Risk Reassignment', monday: 'Not confirmed', saviom: 'Partial', kantata: 'Partial', assignly: 'Core' },
+  { feature: 'Human-in-the-Loop Approval', monday: 'Yes', saviom: 'Yes', kantata: 'Yes', assignly: 'Core' },
+];
+
+const pricingPlans = [
+  {
+    name: 'Free',
+    price: 'PKR 0',
+    period: '/mo',
+    desc: 'Small academic or early-stage teams exploring structured task allocation.',
+    features: ['Up to 5 team members', 'Basic task board & list views', 'Manual & sample match scores', 'Basic workload summary'],
+    cta: 'Get Started',
+    to: '/register',
+  },
+  {
+    name: 'Starter',
+    price: 'PKR 2,999',
+    period: '/mo',
+    desc: 'Growing software houses and startups adopting explainable recommendations.',
+    features: ['Up to 20 team members', 'NLP skill extraction preview', 'Workload balancing alerts', 'Risk & reassignment panel'],
+    cta: 'Choose Starter',
+    to: '/register',
+    featured: true,
+  },
+  {
+    name: 'Professional',
+    price: 'PKR 7,999',
+    period: '/mo',
+    desc: 'Mid-sized agencies managing multi-skill projects and dependencies.',
+    features: ['Up to 60 team members', 'Team task decomposition', 'What-If candidate comparison', 'Analytics & evaluation tab'],
+    cta: 'Choose Professional',
+    to: '/register',
+  },
+  {
+    name: 'Enterprise',
+    price: 'Custom',
+    period: '',
+    desc: 'Larger organizations needing custom calendars, roles, and integrations.',
+    features: ['Unlimited team members', 'Department & role controls', 'Custom working calendars', 'Dedicated deployment support'],
+    cta: 'Contact Team',
+    to: '/login',
+  },
+];
+
+const teamMembers = [
+  {
+    name: '[Team Member 1 Name]',
+    role: 'Co-Founder / AI & Backend Lead',
+    desc: 'Focuses on NLP skill extraction, hybrid ranking evaluation (target: 85%+ precision on labelled test set), API design, and workload scoring logic.',
+    chips: ['NLP & Matching', 'Backend API', 'Evaluation'],
+  },
+  {
+    name: '[Team Member 2 Name]',
+    role: 'Co-Founder / Frontend & Full-Stack Lead',
+    desc: 'Focuses on the React workspace, flat UI architecture, interactive dashboards, team decomposition workflows, and state management.',
+    chips: ['React UI', 'Dashboards', 'Full-Stack'],
+  },
 ];
 
 export default function LandingPage() {
-  const [billingCycle, setBillingCycle] = useState('monthly');
-  const [openFaq, setOpenFaq] = useState(null);
-  const [previewTab, setPreviewTab] = useState('manager');
-
   return (
     <div className="landing-page">
-      {/* Background Orbs */}
-      <div className="landing-bg-orbs">
-        <div className="orb orb-primary" />
-        <div className="orb orb-tertiary" />
-      </div>
-
-      {/* Hero Section */}
-      <section className="hero-section" id="hero">
-        <div className="hero-grid">
-          <div className="hero-content animate-fade-up">
-            <div className="hero-badge">
-              <span className="material-symbols-outlined animate-pulse" style={{ fontSize: 16, color: 'var(--tertiary)' }}>auto_awesome</span>
-              Assignly Intelligence v2.0
-            </div>
-            <h1 className="text-display-lg hero-title">
-              Assign Smarter.<br />
-              <span style={{ color: 'var(--primary)' }}>Work Better.</span>
+      {/* 2.2 Hero Section */}
+      <section className="lp-section lp-bg-white lp-hero" id="hero">
+        <div className="container">
+          <div className="lp-hero-inner">
+            <span className="lp-hero-pill">AI-Powered Workforce Management</span>
+            <h1 className="hero-heading lp-hero-title">
+              Right Task, Right Person, Right Time.
             </h1>
-            <p className="text-body-lg hero-subtitle">
-              Transform your workforce management with AI-powered task matching. Assignly analyzes skills, availability, and workload to find the perfect person for every job, instantly.
+            <p className="lp-hero-subtitle">
+              Assignly analyzes task requirements, checks employee skills and current workload, and recommends the best person or team—with clear reasons and manager approval.
             </p>
-            <div className="hero-actions">
-              <Link to="/signup" className="btn btn-primary btn-lg">Get Started</Link>
-              <a href="#how-it-works" className="btn btn-secondary btn-lg" onClick={(e) => { e.preventDefault(); document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' }); }}>
-                <span className="material-symbols-outlined" style={{ fontSize: 20 }}>play_circle</span>
-                See How It Works
-              </a>
+            <div className="lp-hero-actions">
+              <Link to="/register" className="btn btn-primary btn-lg">Get Started</Link>
+              <a href="#how-it-works" className="btn btn-secondary btn-lg">View Live Workflow</a>
             </div>
           </div>
 
-          {/* Matching Engine Visual */}
-          <div className="hero-visual animate-fade-up" style={{ animationDelay: '0.2s' }}>
-            <div className="hero-engine-card">
-              <div className="engine-header">
-                <div className="engine-dots">
-                  <span className="dot dot-red" />
-                  <span className="dot dot-blue" />
-                  <span className="dot dot-gray" />
-                </div>
-                <span className="text-label-md" style={{ color: 'var(--on-surface-variant)', textTransform: 'uppercase' }}>Matching Engine</span>
+          {/* Flat Bordered Dashboard Preview Frame */}
+          <div className="lp-preview-frame" aria-label="Manager Dashboard Preview">
+            <div className="lp-preview-bar">
+              <div className="lp-preview-brand">
+                <span className="lp-mini-logo">A</span>
+                <span>Assignly · Manager Workspace Preview</span>
               </div>
-              <div className="engine-body">
-                {/* Task Card */}
-                <div className="engine-task-card">
-                  <div className="text-label-md" style={{ color: 'var(--primary)' }}>New Task</div>
-                  <div className="text-headline-lg-mobile" style={{ color: 'var(--on-surface)' }}>Q3 Financial Audit</div>
-                  <div className="engine-tags">
-                    <span className="engine-tag">Finance</span>
-                    <span className="engine-tag engine-tag-priority">High Priority</span>
+              <span className="badge badge-primary">Illustrative Example</span>
+            </div>
+            <div className="lp-preview-body">
+              <div className="lp-preview-task">
+                <div className="lp-preview-label">Active Project</div>
+                <div className="lp-preview-task-title">Build E-Commerce Website</div>
+                <div className="lp-preview-chips">
+                  <span className="skill-chip skill-chip-primary">React</span>
+                  <span className="skill-chip skill-chip-primary">Node.js</span>
+                  <span className="skill-chip skill-chip-primary">UI/UX Design</span>
+                  <span className="skill-chip skill-chip-primary">Testing</span>
+                </div>
+                <div className="lp-preview-meta-grid">
+                  <div>
+                    <span className="lp-preview-meta-key">Estimated Effort</span>
+                    <span className="lp-preview-meta-val">160 hours</span>
+                  </div>
+                  <div>
+                    <span className="lp-preview-meta-key">Assignment Type</span>
+                    <span className="lp-preview-meta-val">Team (4 roles)</span>
+                  </div>
+                  <div>
+                    <span className="lp-preview-meta-key">Approval</span>
+                    <span className="lp-preview-meta-val">Manager Required</span>
                   </div>
                 </div>
-                {/* Connector */}
-                <div className="engine-connector">
-                  <div className="engine-connector-dot">
-                    <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--tertiary)' }}>neurology</span>
-                  </div>
-                </div>
-                {/* Match Card */}
-                <div className="engine-match-card">
-                  <div className="engine-match-header">
-                    <div className="engine-match-user">
-                      <div className="engine-avatar">JD</div>
-                      <div>
-                        <div className="text-headline-lg-mobile" style={{ color: 'var(--on-surface)' }}>Jane Doe</div>
-                        <div className="text-caption" style={{ color: 'var(--on-surface-variant)' }}>Sr. Financial Analyst</div>
+              </div>
+
+              <div className="lp-preview-matches">
+                <div className="lp-preview-label" style={{ marginBottom: 10 }}>Ranked Candidate Load Check</div>
+                <div className="lp-match-list">
+                  {previewMatches.map(m => (
+                    <div key={m.name} className="lp-match-row">
+                      <div className="lp-match-info">
+                        <span className="lp-match-name">{m.name}</span>
+                        <span className="lp-match-role">{m.role}</span>
                       </div>
-                    </div>
-                    <div className="engine-score">
-                      <div className="text-display-lg" style={{ color: 'var(--tertiary-container)', lineHeight: 1 }}>98%</div>
-                      <div className="text-caption" style={{ color: 'var(--on-surface-variant)', textTransform: 'uppercase' }}>Match</div>
-                    </div>
-                  </div>
-                  <div className="engine-metrics">
-                    <div className="engine-metric">
-                      <div className="engine-metric-header">
-                        <span className="text-caption" style={{ color: 'var(--on-surface-variant)' }}>Skill Alignment</span>
-                        <span className="text-caption" style={{ color: 'var(--secondary)' }}>Excellent</span>
+                      <div className="lp-match-bar">
+                        <WorkloadBar value={m.load} small />
                       </div>
-                      <div className="progress-bar"><div className="progress-bar-fill" style={{ width: '95%', background: 'var(--secondary)' }} /></div>
+                      <span className={`badge ${m.high ? 'badge-danger' : 'badge-success'}`}>
+                        {m.high ? 'High' : 'OK'}
+                      </span>
                     </div>
-                    <div className="engine-metric">
-                      <div className="engine-metric-header">
-                        <span className="text-caption" style={{ color: 'var(--on-surface-variant)' }}>Availability</span>
-                        <span className="text-caption" style={{ color: 'var(--primary)' }}>High</span>
-                      </div>
-                      <div className="progress-bar"><div className="progress-bar-fill" style={{ width: '80%' }} /></div>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -139,300 +215,274 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Problem & Solution */}
-      <section className="section" id="problem">
+      {/* 2.3 Target Users Strip */}
+      <section className="lp-strip">
         <div className="container">
-          <div className="section-header">
-            <h2 className="text-headline-lg section-title">The Problem with Manual Task Assignment</h2>
-            <p className="text-body-lg section-subtitle">Organizations waste valuable time and talent when task assignment is manual and uninformed.</p>
-          </div>
-          <div className="problems-grid">
-            {[
-              { icon: 'schedule', text: 'Manual task assignment takes time and delays delivery' },
-              { icon: 'local_fire_department', text: 'Employees become overloaded without visibility' },
-              { icon: 'search_off', text: 'Skills may not always be considered when assigning' },
-              { icon: 'help', text: 'Managers may not know who is best suited for a task' },
-              { icon: 'timer_off', text: 'Deadline risks are detected too late to act' },
-              { icon: 'unarchive', text: 'Workload is distributed unevenly across the team' },
-            ].map((p, i) => (
-              <div key={i} className="problem-card">
-                <span className="material-symbols-outlined" style={{ fontSize: 24, color: 'var(--error)' }}>{p.icon}</span>
-                <p className="text-body-md" style={{ color: 'var(--on-surface-variant)' }}>{p.text}</p>
-              </div>
-            ))}
-          </div>
-          <div className="solution-banner">
-            <span className="material-symbols-outlined" style={{ fontSize: 32, color: 'var(--primary)' }}>auto_awesome</span>
-            <div>
-              <h3 className="text-headline-md" style={{ color: 'var(--on-surface)' }}>Assignly AI Solves This</h3>
-              <p className="text-body-md" style={{ color: 'var(--on-surface-variant)' }}>Our AI-powered workforce intelligence analyzes skills, workload, availability, performance, and experience to recommend the best person for every task — instantly and transparently.</p>
-            </div>
-          </div>
+          <p className="lp-strip-text">
+            <strong>Built for:</strong> Software Houses · Startups &amp; SMEs · Hybrid Teams · Project-Based Agencies
+          </p>
         </div>
       </section>
 
-      {/* Features */}
-      <section className="section section-alt" id="features">
+      {/* 2.4 Problem vs Solution */}
+      <section className="lp-section lp-bg-white" id="problem-solution">
         <div className="container">
-          <div className="section-header">
-            <span className="text-label-md" style={{ color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Features</span>
-            <h2 className="text-headline-lg section-title">Everything You Need for Smarter Assignments</h2>
+          <div className="lp-section-header">
+            <h2 className="page-title">Manual Allocation vs. Assignly</h2>
+            <p className="lp-section-desc">
+              Replacing guesswork and hidden overload with structured, explainable assignment decisions.
+            </p>
           </div>
-          <div className="features-grid">
-            {features.map((f, i) => (
-              <div key={i} className="feature-card">
-                <div className="feature-icon-wrap">
-                  <span className="material-symbols-outlined" style={{ fontSize: 24 }}>{f.icon}</span>
-                </div>
-                <h3 className="text-body-lg" style={{ fontWeight: 600, color: 'var(--on-surface)' }}>{f.title}</h3>
-                <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{f.desc}</p>
+          <div className="lp-compare-cards">
+            <div className="lp-flat-card">
+              <div className="lp-card-heading-row">
+                <span className="badge badge-danger">Manual Allocation Problems</span>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section className="section" id="how-it-works">
-        <div className="container">
-          <div className="section-header">
-            <span className="text-label-md" style={{ color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>How It Works</span>
-            <h2 className="text-headline-lg section-title">From Task to Assignment in Minutes</h2>
-            <p className="text-body-lg section-subtitle">Assignly AI streamlines the entire task assignment workflow with intelligent automation.</p>
-          </div>
-          <div className="steps-timeline">
-            {steps.map((s, i) => (
-              <div key={i} className="step-item">
-                <div className="step-number">{s.num}</div>
-                <div className="step-content">
-                  <div className="step-icon-wrap">
-                    <span className="material-symbols-outlined" style={{ fontSize: 24 }}>{s.icon}</span>
-                  </div>
-                  <h3 className="text-body-lg" style={{ fontWeight: 600, color: 'var(--on-surface)' }}>{s.title}</h3>
-                  <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{s.desc}</p>
-                </div>
-                {i < steps.length - 1 && <div className="step-connector" />}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* AI Intelligence */}
-      <section className="section section-alt" id="ai-intelligence">
-        <div className="container">
-          <div className="section-header">
-            <span className="text-label-md" style={{ color: 'var(--tertiary)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>AI Intelligence</span>
-            <h2 className="text-headline-lg section-title">More Than Just a Task Manager</h2>
-            <p className="text-body-lg section-subtitle">Assignly AI uses advanced workforce intelligence to make decisions that are transparent, fair, and explainable.</p>
-          </div>
-          <div className="ai-demo-grid">
-            <div className="ai-flow-card card-ai">
-              <h3 className="text-headline-md" style={{ color: 'var(--on-surface)', marginBottom: 16 }}>
-                <span className="material-symbols-outlined filled" style={{ color: 'var(--tertiary)', marginRight: 8 }}>psychology</span>
-                How AI Decides
-              </h3>
-              <div className="ai-flow-steps">
-                <div className="ai-flow-step"><span className="material-symbols-outlined" style={{ color: 'var(--primary)' }}>description</span><span>Task Information</span></div>
-                <span className="material-symbols-outlined" style={{ color: 'var(--outline-variant)' }}>arrow_downward</span>
-                <div className="ai-flow-step"><span className="material-symbols-outlined" style={{ color: 'var(--primary)' }}>analytics</span><span>Task Analysis</span></div>
-                <span className="material-symbols-outlined" style={{ color: 'var(--outline-variant)' }}>arrow_downward</span>
-                <div className="ai-flow-step"><span className="material-symbols-outlined" style={{ color: 'var(--tertiary)' }}>group</span><span>Employee Intelligence</span></div>
-                <span className="material-symbols-outlined" style={{ color: 'var(--outline-variant)' }}>arrow_downward</span>
-                <div className="ai-flow-step ai-flow-highlight"><span className="material-symbols-outlined" style={{ color: 'var(--on-primary)' }}>auto_awesome</span><span>AI Match Score</span></div>
-              </div>
-            </div>
-            <div className="ai-explain-card card-ai">
-              <h3 className="text-body-lg" style={{ fontWeight: 600, color: 'var(--on-surface)', marginBottom: 16 }}>
-                <span className="material-symbols-outlined" style={{ color: 'var(--tertiary)', marginRight: 8 }}>lightbulb</span>
-                Explainable AI
-              </h3>
-              <div className="ai-explain-header">
-                <p className="text-body-md" style={{ color: 'var(--on-surface)', fontWeight: 500 }}>Why was Ahmed recommended?</p>
-              </div>
-              <div className="ai-reasons">
-                {[
-                  'Strong skill match — proficient in React & D3.js',
-                  'Currently available with 90% capacity',
-                  'Balanced workload at 45%',
-                  'High performance track record (90% overall)',
-                  'Completed 3 similar tasks successfully',
-                ].map((r, i) => (
-                  <div key={i} className="ai-reason">
-                    <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--primary)' }}>check_circle</span>
-                    <span className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{r}</span>
-                  </div>
+              <ul className="lp-bullet-list">
+                {manualProblems.map((item, i) => (
+                  <li key={i}>
+                    <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--danger)' }}>close</span>
+                    <span>{item}</span>
+                  </li>
                 ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Dashboard Preview */}
-      <section className="section" id="preview">
-        <div className="container">
-          <div className="section-header">
-            <h2 className="text-headline-lg section-title">See Assignly AI in Action</h2>
-            <p className="text-body-lg section-subtitle">Explore the dashboards designed for every role in your organization.</p>
-          </div>
-          <div className="preview-tabs">
-            {['manager', 'teamLead', 'employee'].map(tab => (
-              <button key={tab} className={`preview-tab ${previewTab === tab ? 'active' : ''}`} onClick={() => setPreviewTab(tab)}>
-                {tab === 'manager' ? 'Manager' : tab === 'teamLead' ? 'Team Lead' : 'Employee'}
-              </button>
-            ))}
-          </div>
-          <div className="preview-content card">
-            <div className="preview-placeholder">
-              <span className="material-symbols-outlined" style={{ fontSize: 48, color: 'var(--primary)', opacity: 0.3 }}>desktop_windows</span>
-              <p className="text-body-lg" style={{ color: 'var(--on-surface-variant)', marginTop: 16 }}>
-                {previewTab === 'manager' && 'Manager Dashboard — Track tasks, view AI recommendations, monitor team workload, and access analytics.'}
-                {previewTab === 'teamLead' && 'Team Lead Dashboard — Monitor your team, track task progress, view workload distribution, and manage projects.'}
-                {previewTab === 'employee' && 'Employee Dashboard — View assigned tasks, update progress, track deadlines, and see performance insights.'}
-              </p>
-              <Link to="/signup" className="btn btn-primary" style={{ marginTop: 24 }}>Try it Live →</Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Benefits */}
-      <section className="section section-alt" id="benefits">
-        <div className="container">
-          <div className="section-header">
-            <h2 className="text-headline-lg section-title">Why Teams Choose Assignly AI</h2>
-          </div>
-          <div className="benefits-grid">
-            {[
-              { icon: 'speed', title: 'Faster Assignment Decisions', value: '5x faster', desc: 'Reduce task assignment time from hours to minutes' },
-              { icon: 'balance', title: 'Better Workload Distribution', value: '40%', desc: 'More balanced workload across team members' },
-              { icon: 'psychology', title: 'Improved Skill Utilization', value: '85%', desc: 'Better match between skills and task requirements' },
-              { icon: 'warning', title: 'Early Risk Detection', value: '3 days', desc: 'Average early warning before deadline risk' },
-              { icon: 'insights', title: 'Data-Driven Management', value: '92%', desc: 'Manager satisfaction with AI recommendations' },
-              { icon: 'visibility', title: 'Better Workforce Visibility', value: '360°', desc: 'Complete view of team capacity and skills' },
-            ].map((b, i) => (
-              <div key={i} className="benefit-card card">
-                <span className="material-symbols-outlined" style={{ fontSize: 28, color: 'var(--primary)' }}>{b.icon}</span>
-                <h3 className="text-body-lg" style={{ fontWeight: 600, color: 'var(--on-surface)', marginTop: 12 }}>{b.title}</h3>
-                <div className="text-headline-lg" style={{ color: 'var(--primary)', marginTop: 4 }}>{b.value}</div>
-                <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)', marginTop: 4 }}>{b.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Pricing */}
-      <section className="section" id="pricing">
-        <div className="container">
-          <div className="section-header">
-            <span className="text-label-md" style={{ color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Pricing</span>
-            <h2 className="text-headline-lg section-title">Simple, Transparent Pricing</h2>
-            <p className="text-body-lg section-subtitle">Choose the plan that fits your team. No hidden fees.</p>
-          </div>
-          <div className="billing-toggle">
-            <button className={`billing-btn ${billingCycle === 'monthly' ? 'active' : ''}`} onClick={() => setBillingCycle('monthly')}>Monthly</button>
-            <button className={`billing-btn ${billingCycle === 'yearly' ? 'active' : ''}`} onClick={() => setBillingCycle('yearly')}>
-              Yearly <span className="billing-save">Save 20%</span>
-            </button>
-          </div>
-          <div className="pricing-grid">
-            {/* Starter */}
-            <div className="pricing-card card">
-              <h3 className="text-headline-md" style={{ color: 'var(--on-surface)' }}>Starter</h3>
-              <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)', marginTop: 4 }}>For small teams and startups.</p>
-              <div className="pricing-price">
-                <span className="text-display-lg">$0</span>
-                <span className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>/month</span>
-              </div>
-              <ul className="pricing-features">
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Up to 10 team members</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Basic task management</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>AI task recommendations</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Workload overview</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Basic analytics</li>
               </ul>
-              <Link to="/signup" className="btn btn-outline" style={{ width: '100%' }}>Get Started</Link>
             </div>
-            {/* Professional */}
-            <div className="pricing-card pricing-card-popular card">
-              <div className="pricing-popular-badge">Most Popular</div>
-              <h3 className="text-headline-md" style={{ color: 'var(--on-surface)' }}>Professional</h3>
-              <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)', marginTop: 4 }}>For growing teams.</p>
-              <div className="pricing-price">
-                <span className="text-display-lg">${billingCycle === 'yearly' ? '15' : '19'}</span>
-                <span className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>/user/month</span>
+
+            <div className="lp-flat-card lp-flat-card-accent">
+              <div className="lp-card-heading-row">
+                <span className="badge badge-success">How Assignly Helps</span>
               </div>
-              <ul className="pricing-features">
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Up to 50 team members</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Advanced AI recommendations</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Workload intelligence</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Team task management</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Deadline risk detection</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Smart reassignment</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Advanced analytics</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Skill insights</li>
+              <ul className="lp-bullet-list">
+                {assignlySolutions.map((item, i) => (
+                  <li key={i}>
+                    <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--success)' }}>check</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
               </ul>
-              <Link to="/signup?plan=professional" className="btn btn-primary" style={{ width: '100%' }}>Start Free Trial</Link>
-            </div>
-            {/* Enterprise */}
-            <div className="pricing-card card">
-              <h3 className="text-headline-md" style={{ color: 'var(--on-surface)' }}>Enterprise</h3>
-              <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)', marginTop: 4 }}>For large organizations.</p>
-              <div className="pricing-price">
-                <span className="text-display-lg" style={{ fontSize: 36 }}>Custom</span>
-              </div>
-              <ul className="pricing-features">
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Unlimited team members</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Predictive workforce planning</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Advanced analytics</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Organization-wide skill intel</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Custom integrations</li>
-                <li><span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>Priority support</li>
-              </ul>
-              <Link to="/contact" className="btn btn-outline" style={{ width: '100%' }}>Contact Sales</Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* FAQ */}
-      <section className="section section-alt" id="faq">
+      {/* 2.5 Core Features 3x2 */}
+      <section className="lp-section lp-bg-app" id="features">
         <div className="container">
-          <div className="section-header">
-            <h2 className="text-headline-lg section-title">Frequently Asked Questions</h2>
-          </div>
-          <div className="faq-list">
-            {faqs.map((faq, i) => (
-              <div key={i} className={`faq-item ${openFaq === i ? 'open' : ''}`}>
-                <button className="faq-question" onClick={() => setOpenFaq(openFaq === i ? null : i)}>
-                  <span className="text-body-md" style={{ fontWeight: 500, color: 'var(--on-surface)', textAlign: 'left' }}>{faq.q}</span>
-                  <span className="material-symbols-outlined faq-chevron">{openFaq === i ? 'expand_less' : 'expand_more'}</span>
-                </button>
-                {openFaq === i && (
-                  <div className="faq-answer animate-fade-in">
-                    <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{faq.a}</p>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Final CTA */}
-      <section className="cta-section">
-        <div className="container">
-          <div className="cta-content">
-            <h2 className="text-headline-lg" style={{ color: 'var(--on-primary)', textAlign: 'center' }}>Ready to Assign Work Smarter?</h2>
-            <p className="text-body-lg" style={{ color: 'rgba(255,255,255,0.8)', textAlign: 'center', maxWidth: 600, margin: '16px auto 0' }}>
-              Use AI-powered workforce intelligence to match the right people with the right work.
+          <div className="lp-section-header">
+            <h2 className="page-title">Core Features</h2>
+            <p className="lp-section-desc">
+              Focused modules covering task analysis, matching, risk alerts, and human-approved reassignment.
             </p>
-            <div className="cta-actions">
-              <Link to="/signup" className="btn btn-lg" style={{ background: '#fff', color: 'var(--primary)', fontWeight: 600 }}>Get Started</Link>
-              <a href="#features" className="btn btn-lg" style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', border: '1px solid rgba(255,255,255,0.3)' }}>Explore the Platform</a>
-            </div>
+          </div>
+          <div className="lp-features-grid">
+            {coreFeatures.map(f => (
+              <div key={f.title} className="lp-flat-card">
+                <div className="lp-feature-icon">
+                  <span className="material-symbols-outlined" style={{ fontSize: 20, color: 'var(--primary)' }}>{f.icon}</span>
+                </div>
+                <h3 className="card-title">{f.title}</h3>
+                <p className="lp-card-desc">{f.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 2.6 How It Works (4-Step Horizontal Flow) */}
+      <section className="lp-section lp-bg-white" id="how-it-works">
+        <div className="container">
+          <div className="lp-section-header">
+            <h2 className="page-title">How It Works</h2>
+            <p className="lp-section-desc">
+              A four-step decision loop keeping managers in full control of every assignment.
+            </p>
+          </div>
+          <div className="lp-steps-grid">
+            {workflowSteps.map(s => (
+              <div key={s.num} className="lp-step-card">
+                <div className="lp-step-num">{s.num}</div>
+                <h3 className="card-title">{s.title}</h3>
+                <p className="lp-card-desc">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 2.7 Real-Life Example Section */}
+      <section className="lp-section lp-bg-app" id="example">
+        <div className="container">
+          <div className="lp-section-header">
+            <h2 className="page-title">Real-Life Example: E-Commerce Website</h2>
+            <p className="lp-section-desc">
+              Illustrative breakdown showing how subtasks are matched to team members while flagging capacity risks.
+            </p>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Subtask</th>
+                  <th>Required Skills</th>
+                  <th>Candidate</th>
+                  <th style={{ minWidth: 180 }}>Current Workload</th>
+                  <th>System Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                {exampleRows.map(row => (
+                  <tr key={row.subtask} style={row.flagged ? { background: '#FEF2F2' } : undefined}>
+                    <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{row.subtask}</td>
+                    <td>{row.skill}</td>
+                    <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{row.assignee}</td>
+                    <td><WorkloadBar value={row.load} small /></td>
+                    <td>
+                      <span className={`badge ${row.flagged ? 'badge-danger' : 'badge-success'}`}>
+                        {row.note}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* 2.8 Competitor Comparison Table */}
+      <section className="lp-section lp-bg-white" id="comparison">
+        <div className="container">
+          <div className="lp-section-header">
+            <h2 className="page-title">Platform Comparison</h2>
+            <p className="lp-section-desc">
+              How the proposed Assignly FYP scope compares on allocation-specific capabilities.
+            </p>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Capability</th>
+                  <th>monday.com</th>
+                  <th>SAVIOM</th>
+                  <th>Kantata</th>
+                  <th style={{ color: 'var(--primary)' }}>Assignly (Proposed)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {competitorRows.map(r => (
+                  <tr key={r.feature}>
+                    <td style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{r.feature}</td>
+                    <td>{r.monday}</td>
+                    <td>{r.saviom}</td>
+                    <td>{r.kantata}</td>
+                    <td>
+                      <span className={`badge ${r.assignly === 'Core' ? 'badge-primary' : 'badge-neutral'}`}>
+                        {r.assignly}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="lp-footnote">
+            Note: Third-party statuses reflect publicly known product positioning and are marked &ldquo;Not confirmed&rdquo; where documentation was not verified.
+          </p>
+        </div>
+      </section>
+
+      {/* 2.9 Pricing Section (4-Column Flat Cards) */}
+      <section className="lp-section lp-bg-app" id="pricing">
+        <div className="container">
+          <div className="lp-section-header">
+            <h2 className="page-title">Illustrative Pricing Plans</h2>
+            <p className="lp-section-desc">
+              Simple flat tiers proposed for the business-model portion of the project.
+            </p>
+          </div>
+          <div className="lp-pricing-grid">
+            {pricingPlans.map(plan => (
+              <div
+                key={plan.name}
+                className={`lp-pricing-card ${plan.featured ? 'lp-pricing-featured' : ''}`}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <h3 className="card-title">{plan.name}</h3>
+                  {plan.featured && <span className="badge badge-primary">Highlighted</span>}
+                </div>
+                <div className="lp-price-row">
+                  <span className="lp-price-amount">{plan.price}</span>
+                  {plan.period && <span className="lp-price-period">{plan.period}</span>}
+                </div>
+                <p className="lp-card-desc">{plan.desc}</p>
+                <ul className="lp-plan-features">
+                  {plan.features.map(feat => (
+                    <li key={feat}>
+                      <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>check</span>
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  to={plan.to}
+                  className={`btn ${plan.featured ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ width: '100%', marginTop: 'auto' }}
+                >
+                  {plan.cta}
+                </Link>
+              </div>
+            ))}
+          </div>
+          <p className="lp-footnote" style={{ textAlign: 'center' }}>
+            Note: Pricing tiers are illustrative FYP business-model assumptions.
+          </p>
+        </div>
+      </section>
+
+      {/* 2.10 Team Section */}
+      <section className="lp-section lp-bg-white" id="team">
+        <div className="container">
+          <div className="lp-section-header">
+            <h2 className="page-title">Project Team</h2>
+            <p className="lp-section-desc">
+              Final Year Project contributors building Assignly end-to-end.
+            </p>
+          </div>
+          <div className="lp-team-grid">
+            {teamMembers.map(member => (
+              <div key={member.role} className="lp-flat-card">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                  <span className="avatar avatar-lg">
+                    <span className="material-symbols-outlined" style={{ fontSize: 22 }}>person</span>
+                  </span>
+                  <div>
+                    <h3 className="card-title">{member.name}</h3>
+                    <div style={{ fontSize: 13, color: 'var(--primary)', fontWeight: 500 }}>{member.role}</div>
+                  </div>
+                </div>
+                <p className="lp-card-desc">{member.desc}</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+                  {member.chips.map(c => (
+                    <span key={c} className="skill-chip">{c}</span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 2.11 Final CTA Banner */}
+      <section className="lp-cta-banner">
+        <div className="container lp-cta-inner">
+          <h2 className="page-title">Ready to balance workloads and assign tasks smarter?</h2>
+          <p className="lp-cta-desc">
+            Sign in with a demo role (Manager, Team Lead, Employee, or Admin) to explore the full Assignly workflow.
+          </p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link to="/login" className="btn btn-primary btn-lg">Launch Assignly</Link>
+            <Link to="/register" className="btn btn-secondary btn-lg">Create Account</Link>
           </div>
         </div>
       </section>
