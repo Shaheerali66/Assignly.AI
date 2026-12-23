@@ -2,32 +2,18 @@ import { useState } from 'react';
 
 export function BrandLogo({ size = 28, showWordmark = true }) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-      <span
-        style={{
-          width: size,
-          height: size,
-          borderRadius: 6,
-          background: 'var(--primary)',
-          color: '#FFFFFF',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontWeight: 700,
-          fontSize: Math.round(size * 0.56),
-          lineHeight: 1,
-          flexShrink: 0,
-        }}
-        aria-hidden="true"
-      >
-        A
-      </span>
-      {showWordmark && (
-        <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-          Assignly
-        </span>
-      )}
-    </span>
+    <img
+      src={showWordmark ? '/logo.png' : '/favicon.png'}
+      alt="Assignly"
+      style={{
+        height: size,
+        width: showWordmark ? 'auto' : size,
+        maxWidth: '100%',
+        objectFit: 'contain',
+        display: 'block',
+        flexShrink: 0,
+      }}
+    />
   );
 }
 

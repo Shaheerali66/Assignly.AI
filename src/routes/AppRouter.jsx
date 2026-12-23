@@ -5,6 +5,8 @@ import ProtectedRoute from './ProtectedRoute';
 
 // Public & Auth
 import LandingPage from '../pages/public/LandingPage';
+import PublicSectionPage from '../pages/public/PublicSectionPage';
+import LegalPage from '../pages/public/LegalPage';
 import Login from '../pages/auth/Login';
 import Signup from '../pages/auth/Signup';
 
@@ -45,14 +47,19 @@ const router = createBrowserRouter([
     element: <PublicLayout />,
     children: [
       { index: true, element: <LandingPage /> },
-      { path: 'features', element: <LandingPage /> },
-      { path: 'how-it-works', element: <LandingPage /> },
-      { path: 'comparison', element: <LandingPage /> },
-      { path: 'pricing', element: <LandingPage /> },
+      { path: 'features', element: <PublicSectionPage section="features" /> },
+      { path: 'how-it-works', element: <PublicSectionPage section="how-it-works" /> },
+      { path: 'comparison', element: <PublicSectionPage section="comparison" /> },
+      { path: 'pricing', element: <PublicSectionPage section="pricing" /> },
       { path: 'team', element: <LandingPage /> },
       { path: 'faq', element: <LandingPage /> },
       { path: 'about', element: <LandingPage /> },
       { path: 'contact', element: <LandingPage /> },
+      { path: 'privacy-policy', element: <LegalPage type="privacy" /> },
+      { path: 'terms', element: <LegalPage type="terms" /> },
+      { path: 'cookie-policy', element: <LegalPage type="cookies" /> },
+      { path: 'refund-policy', element: <LegalPage type="refund" /> },
+      { path: 'security', element: <LegalPage type="security" /> },
     ],
   },
   { path: '/login', element: <Login /> },

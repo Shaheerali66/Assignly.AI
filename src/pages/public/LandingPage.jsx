@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { WorkloadBar } from '../../components/ui/FlatUI';
+import { BrandLogo, WorkloadBar } from '../../components/ui/FlatUI';
 import './LandingPage.css';
 
 const previewMatches = [
@@ -160,7 +160,7 @@ export default function LandingPage() {
           <div className="lp-preview-frame" aria-label="Manager Dashboard Preview">
             <div className="lp-preview-bar">
               <div className="lp-preview-brand">
-                <span className="lp-mini-logo">A</span>
+                <BrandLogo showWordmark={false} size={22} />
                 <span>Assignly · Manager Workspace Preview</span>
               </div>
               <span className="badge badge-primary">Illustrative Example</span>

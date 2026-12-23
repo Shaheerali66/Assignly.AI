@@ -31,7 +31,7 @@ export default function PublicNavbar() {
     <header className="public-navbar">
       <div className="public-navbar-inner">
         <Link to="/" className="public-navbar-brand" onClick={() => setMobileOpen(false)}>
-          <BrandLogo size={28} />
+          <BrandLogo size={34} />
         </Link>
 
         <nav className={`public-navbar-links ${mobileOpen ? 'open' : ''}`} aria-label="Primary navigation">
