@@ -6,17 +6,20 @@ import { useToast } from '../../context/ToastContext';
 import { calculateRiskLevel } from '../../utils/aiEngine';
 import { TASK_STATUS, ROLES, USER_EMPLOYEE_MAP } from '../../types/constants';
 import { Avatar, PriorityBadge, StatusBadge, ProgressBar, EmptyState } from '../../components/ui/FlatUI';
+import DeleteTaskModal from '../../components/DeleteTaskModal';
 import './TasksPage.css';
 
 const PAGE_SIZE = 8;
 
 export default function TasksPage() {
   const { user } = useAuth();
-  const { tasks, employees, projects, approveTask, requestRevision } = useApp();
+  const { tasks, employees, projects, approveTask, requestRevision, deleteTask } = useApp();
   const { showToast } = useToast();
 
   const isEmployee = user?.role === ROLES.EMPLOYEE;
-  const employeeId = USER_EMPLOYEE_MAP[user?.id] || 'e1';
+  const canDelete = ['manager', 'admin'].includes(user?.role);
+  const employeeId = user?.employeeId || USER_EMPLOYEE_MAP[user?.id] || null;
+  const hasTeamMembers = (t) => Array.isArray(t.teamMembers) && t.teamMembers.length > 0;
 
   const [viewMode, setViewMode] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
@@ -27,9 +30,11 @@ export default function TasksPage() {
   const [page, setPage] = useState(1);
   const [revisionTaskId, setRevisionTaskId] = useState(null);
   const [revisionNotes, setRevisionNotes] = useState('');
+  const [taskToDelete, setTaskToDelete] = useState(null);
 
   const scopedTasks = useMemo(() => {
     if (!isEmployee) return tasks;
+    if (!employeeId) return [];
     return tasks.filter(
       t => t.assignedTo === employeeId || (t.teamMembers && t.teamMembers.some(m => m.employeeId === employeeId))
     );
@@ -41,14 +46,21 @@ export default function TasksPage() {
       const matchesSearch = !q || t.title.toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q);
       const matchesPriority = priorityFilter === 'all' || t.priority.toLowerCase() === priorityFilter.toLowerCase();
       const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
-      const matchesAssignee = assigneeFilter === 'all' || t.assignedTo === assigneeFilter || (assigneeFilter === 'unassigned' && !t.assignedTo && !t.teamMembers);
-      const matchesProject = projectFilter === 'all' || projects.find(p => p.id === projectFilter)?.taskIds?.includes(t.id) || t.assignedProject === projectFilter;
+      const matchesAssignee =
+        assigneeFilter === 'all' ||
+        t.assignedTo === assigneeFilter ||
+        (assigneeFilter === 'unassigned' && !t.assignedTo && !hasTeamMembers(t));
+      const matchesProject =
+        projectFilter === 'all' ||
+        projects.find(p => p.id === projectFilter)?.taskIds?.includes(t.id) ||
+        t.assignedProject === projectFilter;
       return matchesSearch && matchesPriority && matchesStatus && matchesAssignee && matchesProject;
     });
   }, [scopedTasks, searchQuery, priorityFilter, statusFilter, assigneeFilter, projectFilter, projects]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTasks.length / PAGE_SIZE));
-  const paginatedTasks = filteredTasks.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const safePage = Math.min(page, totalPages);
+  const paginatedTasks = filteredTasks.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   // 4-Column Kanban Board per spec
   const boardColumns = [
@@ -93,6 +105,11 @@ export default function TasksPage() {
     showToast('Revision request sent to assignee.', 'warning');
     setRevisionTaskId(null);
     setRevisionNotes('');
+  };
+
+  const handleConfirmDelete = async (taskId) => {
+    await deleteTask(taskId);
+    showToast('Task deleted successfully.', 'success');
   };
 
   return (
@@ -227,7 +244,7 @@ export default function TasksPage() {
                             <Avatar src={assignee.avatar} name={assignee.name} size="sm" />
                             <span>{assignee.name}</span>
                           </div>
-                        ) : task.teamMembers ? (
+                        ) : hasTeamMembers(task) ? (
                           <span className="badge badge-info">Team ({task.teamMembers.length})</span>
                         ) : (
                           <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>Unassigned</span>
@@ -236,7 +253,7 @@ export default function TasksPage() {
                       <td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{task.deadline || '—'}</td>
                       <td><ProgressBar value={task.progress} tone={risk === 'High' && task.status !== 'Completed' ? 'danger' : 'primary'} small /></td>
                       <td>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                           <Link to={`/tasks/${task.id}`} className="btn btn-secondary btn-sm">View</Link>
                           {!isEmployee && (
                             <Link to={`/manager/recommendations/${task.id}`} className="btn btn-ghost btn-sm" style={{ color: 'var(--primary)' }}>
@@ -249,6 +266,30 @@ export default function TasksPage() {
                               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRevisionTaskId(task.id)}>Revise</button>
                             </>
                           )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setTaskToDelete(task);
+                              }}
+                              title="Delete task"
+                              style={{
+                                color: '#dc2626',
+                                border: '1px solid #fecaca',
+                                backgroundColor: '#fef2f2',
+                                padding: '4px 10px',
+                                fontSize: 12,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: 15 }}>delete</span>
+                              Delete
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -259,25 +300,25 @@ export default function TasksPage() {
 
             <div className="pagination-bar">
               <span>
-                Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredTasks.length)} of {filteredTasks.length} tasks
+                Showing {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filteredTasks.length)} of {filteredTasks.length} tasks
               </span>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  disabled={page <= 1}
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  onClick={() => setPage(Math.max(1, safePage - 1))}
                 >
                   Previous
                 </button>
                 <span style={{ display: 'inline-flex', alignItems: 'center', padding: '0 8px', fontSize: 12 }}>
-                  Page {page} of {totalPages}
+                  Page {safePage} of {totalPages}
                 </span>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage(Math.min(totalPages, safePage + 1))}
                 >
                   Next
                 </button>
@@ -329,6 +370,40 @@ export default function TasksPage() {
                           <span>Unassigned</span>
                         )}
                       </div>
+                      {canDelete && (
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'flex-end',
+                            marginTop: 6,
+                            paddingTop: 6,
+                            borderTop: '1px solid var(--border-color, #e2e8f0)',
+                          }}
+                        >
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setTaskToDelete(task);
+                            }}
+                            title="Delete task"
+                            style={{
+                              color: '#dc2626',
+                              border: '1px solid #fecaca',
+                              backgroundColor: '#fef2f2',
+                              padding: '3px 8px',
+                              fontSize: 12,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: 14 }}>delete</span>
+                            Delete
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -365,6 +440,13 @@ export default function TasksPage() {
           </div>
         </div>
       )}
+
+      <DeleteTaskModal
+        task={taskToDelete}
+        isOpen={Boolean(taskToDelete)}
+        onClose={() => setTaskToDelete(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

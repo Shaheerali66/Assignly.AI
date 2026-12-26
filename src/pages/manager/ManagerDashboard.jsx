@@ -1,16 +1,24 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { calculateRiskLevel, getRiskExplanation } from '../../utils/aiEngine';
 import { Avatar, WorkloadBar, ProgressBar, StatusBadge, RiskBadge, EmptyState } from '../../components/ui/FlatUI';
+import DeleteTaskModal from '../../components/DeleteTaskModal';
 import './ManagerDashboard.css';
 
 export default function ManagerDashboard() {
   const { user } = useAuth();
-  const { tasks, employees } = useApp();
+  const { tasks, employees, deleteTask } = useApp();
+  const { showToast } = useToast();
+  const [taskToDelete, setTaskToDelete] = useState(null);
+
+  const canDelete = ['manager', 'admin'].includes(user?.role);
+  const hasTeamMembers = (t) => Array.isArray(t.teamMembers) && t.teamMembers.length > 0;
 
   const openTasks = tasks.filter(t => t.status !== 'Completed');
-  const unassignedTasks = tasks.filter(t => !t.assignedTo && !t.teamMembers && t.status === 'To Do');
+  const unassignedTasks = tasks.filter(t => !t.assignedTo && !hasTeamMembers(t) && t.status === 'To Do');
   const reviewTasks = tasks.filter(t => t.status === 'Under Review');
   const atRiskTasks = tasks.filter(t => calculateRiskLevel(t) === 'High' && t.status !== 'Completed');
   const pendingApprovals = unassignedTasks.length + reviewTasks.length;
@@ -20,6 +28,11 @@ export default function ManagerDashboard() {
   );
 
   const activeTasks = tasks.filter(t => t.status !== 'Completed').slice(0, 7);
+
+  const handleConfirmDelete = async (taskId) => {
+    await deleteTask(taskId);
+    showToast('Task deleted successfully.', 'success');
+  };
 
   return (
     <div className="manager-dashboard">
@@ -114,53 +127,91 @@ export default function ManagerDashboard() {
                   <th style={{ minWidth: 120 }}>Progress</th>
                   <th>Status</th>
                   <th>Deadline</th>
+                  {canDelete && <th style={{ textAlign: 'right' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
-                {activeTasks.map(task => {
-                  const assignee = employees.find(e => e.id === task.assignedTo);
-                  const risk = calculateRiskLevel(task);
-                  return (
-                    <tr key={task.id}>
-                      <td>
-                        <Link
-                          to={`/tasks/${task.id}`}
-                          style={{ fontWeight: 600, color: 'var(--text-primary)' }}
-                        >
-                          {task.title}
-                        </Link>
-                      </td>
-                      <td>
-                        {assignee ? (
-                          <div className="user-pill">
-                            <Avatar src={assignee.avatar} name={assignee.name} size="sm" />
-                            <span style={{ color: 'var(--text-primary)' }}>{assignee.name}</span>
-                          </div>
-                        ) : task.teamMembers ? (
-                          <span className="badge badge-info">Team ({task.teamMembers.length})</span>
-                        ) : (
-                          <Link to={`/manager/recommendations/${task.id}`} style={{ color: 'var(--primary)', fontSize: 13, fontWeight: 500 }}>
-                            Assign →
+                {activeTasks.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={canDelete ? 7 : 6}
+                      style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}
+                    >
+                      No active tasks right now.
+                    </td>
+                  </tr>
+                ) : (
+                  activeTasks.map(task => {
+                    const assignee = employees.find(e => e.id === task.assignedTo);
+                    const risk = calculateRiskLevel(task);
+                    return (
+                      <tr key={task.id}>
+                        <td>
+                          <Link
+                            to={`/tasks/${task.id}`}
+                            style={{ fontWeight: 600, color: 'var(--text-primary)' }}
+                          >
+                            {task.title}
                           </Link>
+                        </td>
+                        <td>
+                          {assignee ? (
+                            <div className="user-pill">
+                              <Avatar src={assignee.avatar} name={assignee.name} size="sm" />
+                              <span style={{ color: 'var(--text-primary)' }}>{assignee.name}</span>
+                            </div>
+                          ) : hasTeamMembers(task) ? (
+                            <span className="badge badge-info">Team ({task.teamMembers.length})</span>
+                          ) : (
+                            <Link to={`/manager/recommendations/${task.id}`} style={{ color: 'var(--primary)', fontSize: 13, fontWeight: 500 }}>
+                              Assign →
+                            </Link>
+                          )}
+                        </td>
+                        <td>
+                          {task.requiredSkills?.[0] ? (
+                            <span className="skill-chip">{task.requiredSkills[0]}</span>
+                          ) : '—'}
+                        </td>
+                        <td>
+                          <ProgressBar value={task.progress} tone={risk === 'High' ? 'danger' : 'primary'} small />
+                        </td>
+                        <td>
+                          <StatusBadge status={task.status} />
+                        </td>
+                        <td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>
+                          {task.deadline || '—'}
+                        </td>
+                        {canDelete && (
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setTaskToDelete(task);
+                              }}
+                              title="Delete task"
+                              style={{
+                                color: '#dc2626',
+                                border: '1px solid #fecaca',
+                                backgroundColor: '#fef2f2',
+                                padding: '4px 10px',
+                                fontSize: 12,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: 15 }}>delete</span>
+                              Delete
+                            </button>
+                          </td>
                         )}
-                      </td>
-                      <td>
-                        {task.requiredSkills?.[0] ? (
-                          <span className="skill-chip">{task.requiredSkills[0]}</span>
-                        ) : '—'}
-                      </td>
-                      <td>
-                        <ProgressBar value={task.progress} tone={risk === 'High' ? 'danger' : 'primary'} small />
-                      </td>
-                      <td>
-                        <StatusBadge status={task.status} />
-                      </td>
-                      <td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>
-                        {task.deadline || '—'}
-                      </td>
-                    </tr>
-                  );
-                })}
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -253,6 +304,13 @@ export default function ManagerDashboard() {
           ))}
         </div>
       </div>
+
+      <DeleteTaskModal
+        task={taskToDelete}
+        isOpen={Boolean(taskToDelete)}
+        onClose={() => setTaskToDelete(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

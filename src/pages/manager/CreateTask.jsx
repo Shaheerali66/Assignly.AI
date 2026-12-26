@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../../context/ToastContext';
@@ -16,47 +16,65 @@ function detectCategory(skills) {
   return 'General Engineering';
 }
 
+function getDefaultDeadline(daysAhead = 14) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
+  return d.toISOString().split('T')[0];
+}
+
 export default function CreateTask() {
   const { addTask, projects } = useApp();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [title, setTitle] = useState('');
-  const [projectId, setProjectId] = useState(projects[0]?.id || 'p1');
+  const [projectId, setProjectId] = useState(projects[0]?.id || '');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('High');
-  const [deadline, setDeadline] = useState('2026-01-15');
+  const [deadline, setDeadline] = useState(() => getDefaultDeadline(14));
   const [estimatedHours, setEstimatedHours] = useState(20);
   const [taskType, setTaskType] = useState('Individual');
   const [selectedSkills, setSelectedSkills] = useState(['React', 'Node.js']);
   const [newSkill, setNewSkill] = useState('');
   const [aiResult, setAiResult] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Sync default project once live projects load from Neon DB
+  useEffect(() => {
+    if (projects.length > 0 && !projects.some(p => p.id === projectId)) {
+      setProjectId(projects[0].id);
+    }
+  }, [projects, projectId]);
 
   const handleAddSkill = (skill) => {
     const clean = (skill || '').trim();
-    if (clean && !selectedSkills.includes(clean)) {
-      setSelectedSkills([...selectedSkills, clean]);
+    if (clean) {
+      setSelectedSkills(prev => (prev.includes(clean) ? prev : [...prev, clean]));
     }
     setNewSkill('');
   };
 
   const handleRemoveSkill = (skill) => {
-    setSelectedSkills(selectedSkills.filter(s => s !== skill));
+    setSelectedSkills(prev => prev.filter(s => s !== skill));
   };
 
-  // Auto-extract simple keywords from description when typed
-  const extractFromDescription = useCallback(() => {
-    const text = `${title} ${description}`.toLowerCase();
-    if (text.trim().length < 5) return;
-    const found = ALL_SKILLS.filter(skill => text.includes(skill.toLowerCase()));
-    if (found.length > 0) {
-      setSelectedSkills(prev => Array.from(new Set([...prev, ...found])));
-    }
-  }, [title, description]);
-
+  // Auto-extract skills only when title/description changes
+  // (separated so manually removing a skill won't immediately re-add it)
   useEffect(() => {
     const timer = setTimeout(() => {
-      extractFromDescription();
+      const text = `${title} ${description}`.toLowerCase();
+      if (text.trim().length < 5) return;
+      const found = ALL_SKILLS.filter(skill => text.includes(skill.toLowerCase()));
+      if (found.length > 0) {
+        setSelectedSkills(prev => Array.from(new Set([...prev, ...found])));
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [title, description]);
+
+  // Live draft analysis preview
+  useEffect(() => {
+    const timer = setTimeout(() => {
       const result = analyzeTask({
         title: title || 'New Task',
         description,
@@ -65,33 +83,57 @@ export default function CreateTask() {
         priority,
       });
       setAiResult(result);
-    }, 350);
+    }, 300);
     return () => clearTimeout(timer);
-  }, [title, description, selectedSkills, estimatedHours, priority, extractFromDescription]);
+  }, [title, description, selectedSkills, estimatedHours, priority]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const project = projects.find(p => p.id === projectId);
-    const newTask = addTask({
-      title: title.trim(),
-      description: description.trim(),
-      department: project?.department || 'Engineering',
-      assignedProject: projectId,
-      priority,
-      deadline,
-      estimatedHours: Number(estimatedHours) || 8,
-      taskType,
-      requiredSkills: selectedSkills,
-    });
-    showToast('Task created. Loading candidate recommendations.', 'success');
-    if (taskType === 'Team') {
-      navigate(`/manager/team-assignment/${newTask.id}`);
-    } else {
-      navigate(`/manager/recommendations/${newTask.id}`);
+    if (submitting) return;
+
+    const cleanTitle = title.trim();
+    const cleanDescription = description.trim();
+    if (cleanTitle.length < 2) {
+      showToast('Task title must be at least 2 characters.', 'error');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const project = projects.find(p => p.id === projectId);
+      const newTask = await addTask({
+        title: cleanTitle,
+        description: cleanDescription,
+        department: project?.department || 'Engineering',
+        assignedProject: projectId || null,
+        priority,
+        deadline,
+        estimatedHours: Number(estimatedHours) || 8,
+        type: taskType,
+        taskType,
+        requiredSkills: selectedSkills,
+      });
+
+      if (!newTask?.id) {
+        throw new Error('Server did not return a valid task ID.');
+      }
+
+      showToast('Task created. Loading candidate recommendations.', 'success');
+      if (taskType === 'Team') {
+        navigate(`/manager/team-assignment/${newTask.id}`);
+      } else {
+        navigate(`/manager/recommendations/${newTask.id}`);
+      }
+    } catch (err) {
+      console.error('Create task failed:', err);
+      showToast(err?.message || 'Failed to create task. Please try again.', 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const detectedCategory = detectCategory(selectedSkills);
+  const safeHours = Number(estimatedHours) || 0;
 
   return (
     <div className="create-task-page">
@@ -114,6 +156,7 @@ export default function CreateTask() {
               placeholder="e.g. Build E-Commerce Checkout API"
               value={title}
               onChange={e => setTitle(e.target.value)}
+              minLength={2}
               required
             />
           </div>
@@ -126,9 +169,13 @@ export default function CreateTask() {
               value={projectId}
               onChange={e => setProjectId(e.target.value)}
             >
-              {projects.map(p => (
-                <option key={p.id} value={p.id}>{p.name} ({p.department})</option>
-              ))}
+              {projects.length === 0 ? (
+                <option value="">No projects loaded yet</option>
+              ) : (
+                projects.map(p => (
+                  <option key={p.id} value={p.id}>{p.name} ({p.department})</option>
+                ))
+              )}
             </select>
           </div>
 
@@ -251,7 +298,7 @@ export default function CreateTask() {
               onChange={e => setEstimatedHours(e.target.value)}
             />
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-              Suggested range: {Math.max(1, Number(estimatedHours) - 4)}–{Number(estimatedHours) + 4} hours
+              Suggested range: {Math.max(1, safeHours - 4)}–{safeHours + 4} hours
             </span>
           </div>
 
@@ -276,8 +323,14 @@ export default function CreateTask() {
             </div>
           )}
 
-          <button type="submit" form="create-task-form" className="btn btn-primary btn-lg" style={{ width: '100%' }}>
-            Analyze &amp; Find Matches
+          <button
+            type="submit"
+            form="create-task-form"
+            className="btn btn-primary btn-lg"
+            style={{ width: '100%' }}
+            disabled={submitting}
+          >
+            {submitting ? 'Creating Task...' : 'Analyze & Find Matches'}
           </button>
         </div>
       </div>

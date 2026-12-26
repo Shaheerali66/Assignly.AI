@@ -1,0 +1,139 @@
+﻿=== GIT LOG ===
+eaeb978 Update branding assets, add legal and section pages, and 4-column footer
+ace7f34 Merge pull request #1 from Shaheerali66/frontend-ui-update
+1337dc0 Redesign Assignly frontend UI
+3622466 Remove Ralph and GSD workflow files
+a3f25d3 chore: initial baseline commit
+
+=== ROOT FILES ===
+.agent
+.agents
+.gemini
+adapters
+public
+scripts
+src
+.gitignore
+.oxlintrc.json
+.server.bat
+index.html
+model_capabilities.yaml
+package-lock.json
+package.json
+PROJECT_RULES.md
+README.md
+VERSION
+vite.config.js
+
+=== SRC FILES ===
+assets
+components
+context
+data
+layouts
+pages
+routes
+types
+utils
+App.css
+App.jsx
+index.css
+main.jsx
+assets\hero.png
+assets\react.svg
+assets\vite.svg
+components\layout
+components\ui
+components\layout\Footer.css
+components\layout\Footer.jsx
+components\layout\PublicNavbar.css
+components\layout\PublicNavbar.jsx
+components\layout\Sidebar.css
+components\layout\Sidebar.jsx
+components\layout\TeamChatFloating.css
+components\layout\TeamChatFloating.jsx
+components\ui\FlatUI.jsx
+context\AppContext.jsx
+context\AuthContext.jsx
+context\ToastContext.jsx
+data\mockData
+data\mockData\index.js
+layouts\DashboardLayout.css
+layouts\DashboardLayout.jsx
+layouts\PublicLayout.jsx
+pages\admin
+pages\auth
+pages\common
+pages\employee
+pages\manager
+pages\public
+pages\teamLead
+pages\admin\AdminPages.jsx
+pages\auth\Login.css
+pages\auth\Login.jsx
+pages\auth\Signup.jsx
+pages\common\NotificationsPage.jsx
+pages\common\ProfilePage.jsx
+pages\common\SettingsPage.jsx
+pages\common\TaskDetailPage.jsx
+pages\employee\EmployeeDashboard.css
+pages\employee\EmployeeDashboard.jsx
+pages\manager\AIAssignmentResult.css
+pages\manager\AIAssignmentResult.jsx
+pages\manager\AIRecommendations.css
+pages\manager\AIRecommendations.jsx
+pages\manager\AnalyticsPage.jsx
+pages\manager\CreateTask.css
+pages\manager\CreateTask.jsx
+pages\manager\EmployeesList.jsx
+pages\manager\ManagerDashboard.css
+pages\manager\ManagerDashboard.jsx
+pages\manager\RiskCenter.jsx
+pages\manager\SkillsIntelligence.jsx
+pages\manager\TasksPage.css
+pages\manager\TasksPage.jsx
+pages\manager\TeamAssignmentPage.jsx
+pages\public\LandingPage.css
+pages\public\LandingPage.jsx
+pages\public\LegalPage.jsx
+pages\public\PublicSectionPage.jsx
+pages\teamLead\MyTeam.css
+pages\teamLead\MyTeam.jsx
+pages\teamLead\TeamAIInsights.css
+pages\teamLead\TeamAIInsights.jsx
+pages\teamLead\TeamLeadDashboard.jsx
+pages\teamLead\TeamProjects.css
+pages\teamLead\TeamProjects.jsx
+pages\teamLead\TeamTasks.css
+pages\teamLead\TeamTasks.jsx
+routes\AppRouter.jsx
+routes\ProtectedRoute.jsx
+types\constants.js
+utils\aiEngine.js
+
+=== PACKAGE.JSON ===
+{
+  "name": "assignly-fyp",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.2",
+    "recharts": "^3.10.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.4",
+    "oxlint": "^1.75.0",
+    "vite": "^8.2.0"
+  }
+}
