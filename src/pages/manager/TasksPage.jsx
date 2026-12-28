@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { calculateRiskLevel } from '../../utils/aiEngine';
+import { exportTasksToCsv } from '../../utils/exportCsv';
 import { TASK_STATUS, ROLES, USER_EMPLOYEE_MAP } from '../../types/constants';
 import { Avatar, PriorityBadge, StatusBadge, ProgressBar, EmptyState } from '../../components/ui/FlatUI';
 import DeleteTaskModal from '../../components/DeleteTaskModal';
@@ -112,6 +113,15 @@ export default function TasksPage() {
     showToast('Task deleted successfully.', 'success');
   };
 
+  const handleExportCsv = () => {
+    if (filteredTasks.length === 0) {
+      showToast('No filtered tasks to export.', 'warning');
+      return;
+    }
+    exportTasksToCsv(filteredTasks, employees);
+    showToast(`Exported ${filteredTasks.length} task${filteredTasks.length === 1 ? '' : 's'} to CSV.`, 'success');
+  };
+
   return (
     <div className="tasks-page">
       <div className="tasks-header">
@@ -143,6 +153,15 @@ export default function TasksPage() {
               Board View
             </button>
           </div>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleExportCsv}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 16 }}>download</span>
+            Export CSV
+          </button>
 
           {user?.role === ROLES.MANAGER && (
             <Link to="/manager/tasks/new" className="btn btn-primary">
