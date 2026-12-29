@@ -5,12 +5,14 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { calculateRiskLevel, getRiskExplanation } from '../../utils/aiEngine';
 import { Avatar, WorkloadBar, ProgressBar, StatusBadge, RiskBadge, EmptyState } from '../../components/ui/FlatUI';
+import LoadingState from '../../components/ui/LoadingState';
+import ErrorState from '../../components/ui/ErrorState';
 import DeleteTaskModal from '../../components/DeleteTaskModal';
 import './ManagerDashboard.css';
 
 export default function ManagerDashboard() {
   const { user } = useAuth();
-  const { tasks, employees, deleteTask } = useApp();
+  const { tasks, employees, deleteTask, dataLoading, dataError, refreshData } = useApp();
   const { showToast } = useToast();
   const [taskToDelete, setTaskToDelete] = useState(null);
 
@@ -36,6 +38,8 @@ export default function ManagerDashboard() {
 
   return (
     <div className="manager-dashboard">
+      {dataLoading && <LoadingState message="Loading dashboard..." />}
+      {dataError && <ErrorState message={dataError} onRetry={refreshData} />}
       <div className="dashboard-banner">
         <div>
           <h1 className="page-title">Manager Dashboard</h1>
@@ -54,6 +58,9 @@ export default function ManagerDashboard() {
           </Link>
         </div>
       </div>
+
+      {dataLoading && <LoadingState message="Loading dashboard data..." />}
+      {dataError && <ErrorState message={dataError} onRetry={refreshData} />}
 
       {/* 1. Top KPI Row */}
       <div className="kpi-grid">

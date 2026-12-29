@@ -7,6 +7,8 @@ import { calculateRiskLevel } from '../../utils/aiEngine';
 import { exportTasksToCsv } from '../../utils/exportCsv';
 import { TASK_STATUS, ROLES, USER_EMPLOYEE_MAP } from '../../types/constants';
 import { Avatar, PriorityBadge, StatusBadge, ProgressBar, EmptyState } from '../../components/ui/FlatUI';
+import LoadingState from '../../components/ui/LoadingState';
+import ErrorState from '../../components/ui/ErrorState';
 import DeleteTaskModal from '../../components/DeleteTaskModal';
 import './TasksPage.css';
 
@@ -14,7 +16,7 @@ const PAGE_SIZE = 8;
 
 export default function TasksPage() {
   const { user } = useAuth();
-  const { tasks, employees, projects, approveTask, requestRevision, deleteTask } = useApp();
+  const { tasks, employees, projects, approveTask, requestRevision, deleteTask, dataLoading, dataError, refreshData } = useApp();
   const { showToast } = useToast();
 
   const isEmployee = user?.role === ROLES.EMPLOYEE;
@@ -172,6 +174,9 @@ export default function TasksPage() {
         </div>
       </div>
 
+      {dataLoading && <LoadingState message="Loading tasks..." />}
+      {dataError && <ErrorState message={dataError} onRetry={refreshData} />}
+
       {/* Filter Toolbar */}
       <div className="tasks-toolbar">
         <div className="search-box">
@@ -262,6 +267,9 @@ export default function TasksPage() {
                           <div className="user-pill">
                             <Avatar src={assignee.avatar} name={assignee.name} size="sm" />
                             <span>{assignee.name}</span>
+
+                            {dataLoading && <LoadingState message="Loading tasks..." />}
+                            {dataError && <ErrorState message={dataError} onRetry={refreshData} />}
                           </div>
                         ) : hasTeamMembers(task) ? (
                           <span className="badge badge-info">Team ({task.teamMembers.length})</span>
