@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import { TASK_STATUS, ROLES } from '../../types/constants';
 import { formatDuration } from '../../utils/aiEngine';
 import { Avatar, PriorityBadge, StatusBadge, EmptyState } from '../../components/ui/FlatUI';
+import DeleteTaskModal from '../../components/DeleteTaskModal';
 
 export default function TaskDetailPage() {
   const { id } = useParams();
@@ -19,6 +20,7 @@ export default function TaskDetailPage() {
     addTaskComment,
     submitTaskReview,
     approveTask,
+    deleteTask,
   } = useApp();
   const { showToast } = useToast();
 
@@ -28,6 +30,7 @@ export default function TaskDetailPage() {
   const [newSubtask, setNewSubtask] = useState('');
   const [rating, setRating] = useState(task?.feedback?.quality || 4);
   const [reviewNote, setReviewNote] = useState(task?.feedback?.notes || '');
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   if (!task) {
     return (
@@ -43,6 +46,7 @@ export default function TaskDetailPage() {
 
   const assignee = employees.find(e => e.id === task.assignedTo);
   const isManager = user?.role === ROLES.MANAGER || user?.role === ROLES.TEAM_LEAD;
+  const canDelete = user?.role === ROLES.MANAGER || user?.role === ROLES.ADMIN;
   const actualHours = Math.round((task.timeTracking?.totalWorkedMs || 0) / 3600000 * 10) / 10;
 
   const toggleSubtask = (stId) => {
@@ -83,6 +87,13 @@ export default function TaskDetailPage() {
     showToast('Manager review & feedback saved.', 'success');
   };
 
+  const handleConfirmDelete = async () => {
+    await deleteTask(task.id);
+    setShowDeleteModal(false);
+    showToast('Task deleted successfully.', 'success');
+    navigate('/manager/tasks');
+  };
+
   const dependencies = (task.subtasks || []).filter(s => s.dependency);
 
   return (
@@ -115,6 +126,15 @@ export default function TaskDetailPage() {
                 </button>
               )}
             </>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              className="btn btn-danger-outline"
+              onClick={() => setShowDeleteModal(true)}
+            >
+              Delete Task
+            </button>
           )}
         </div>
       </div>
@@ -358,6 +378,13 @@ export default function TaskDetailPage() {
           )}
         </div>
       </div>
+
+      <DeleteTaskModal
+        task={task}
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }
