@@ -38,8 +38,6 @@ export default function ManagerDashboard() {
 
   return (
     <div className="manager-dashboard">
-      {dataLoading && <LoadingState message="Loading dashboard..." />}
-      {dataError && <ErrorState message={dataError} onRetry={refreshData} />}
       <div className="dashboard-banner">
         <div>
           <h1 className="page-title">Manager Dashboard</h1>
@@ -71,7 +69,7 @@ export default function ManagerDashboard() {
           </div>
           <div className="kpi-value">{openTasks.length}</div>
           <div className="kpi-meta">
-            <span>+2 this week (sample)</span>
+            <span>{unassignedTasks.length} unassigned</span>
             <Link to="/manager/tasks" style={{ color: 'var(--primary)', fontWeight: 500 }}>View</Link>
           </div>
         </div>
@@ -193,22 +191,12 @@ export default function ManagerDashboard() {
                           <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                             <button
                               type="button"
-                              className="btn btn-sm"
+                              className="btn btn-sm btn-danger-outline"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setTaskToDelete(task);
                               }}
                               title="Delete task"
-                              style={{
-                                color: '#dc2626',
-                                border: '1px solid #fecaca',
-                                backgroundColor: '#fef2f2',
-                                padding: '4px 10px',
-                                fontSize: 12,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 4,
-                              }}
                             >
                               <span className="material-symbols-outlined" style={{ fontSize: 15 }}>delete</span>
                               Delete
