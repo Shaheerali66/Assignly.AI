@@ -99,10 +99,12 @@
   font-size: 13px;
   font-weight: 500;
 }
+
 .filter-pill:hover {
   background: var(--bg-muted);
   color: var(--text-primary);
 }
+
 .filter-pill.active {
   background: var(--primary-soft);
   border-color: #BFDBFE;
@@ -119,4 +121,20 @@
   .workload-list {
     grid-template-columns: 1fr;
   }
+}
+
+.btn-danger-outline {
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  background-color: #fef2f2;
+  padding: 4px 10px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-danger-outline:hover {
+  background-color: #fee2e2;
+  border-color: #fca5a5;
 }
