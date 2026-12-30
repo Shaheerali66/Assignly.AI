@@ -18,6 +18,7 @@ from ai_service import (
     simulate_what_if,
 )
 from auth import create_access_token, get_current_user, require_roles, verify_password
+from chatbot_service import generate_assistant_reply
 from database import check_connection, get_db
 from helpers import (
     create_notification,
@@ -143,6 +144,16 @@ class WhatIfRequest(BaseModel):
 
 class ChatMessageRequest(BaseModel):
     text: str = Field(min_length=1)
+
+
+class AssistantHistoryItem(BaseModel):
+    role: str
+    content: str = ""
+
+
+class AssistantChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[AssistantHistoryItem] = Field(default_factory=list)
 
 
 # ── Health & Auth ─────────────────────────────────────────────────────────────
@@ -795,6 +806,23 @@ def ai_what_if(
 
     weights = get_ai_weights(db)
     return simulate_what_if(emp_list[0], task_payload, weights=weights)
+
+
+# ── Ask Assi Chatbot ──────────────────────────────────────────────────────────
+
+@app.post("/api/ai/chat")
+def ai_chat(
+    body: AssistantChatRequest,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not body.message.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Message cannot be empty.",
+        )
+    history_dicts = [h.model_dump() for h in body.history]
+    return generate_assistant_reply(db, current_user, body.message, history_dicts)
 
 
 # ── Notifications ─────────────────────────────────────────────────────────────
