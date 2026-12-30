@@ -4,7 +4,15 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import (
+    Depends,
+    FastAPI,
+    HTTPException,
+    Query,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -17,9 +25,15 @@ from ai_service import (
     rank_candidates,
     simulate_what_if,
 )
-from auth import create_access_token, get_current_user, require_roles, verify_password
+from auth import (
+    create_access_token,
+    decode_access_token,
+    get_current_user,
+    require_roles,
+    verify_password,
+)
 from chatbot_service import generate_assistant_reply
-from database import check_connection, get_db
+from database import SessionLocal, check_connection, get_db
 from helpers import (
     create_notification,
     ensure_skills,
@@ -34,6 +48,9 @@ from helpers import (
     to_iso,
     utc_now_iso,
 )
+from realtime import realtime_manager
+from routes_workflow import record_audit_log, router as workflow_router
+from routes_org import router as org_router
 
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 load_dotenv(dotenv_path=ENV_PATH)
@@ -53,6 +70,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(workflow_router)
+app.include_router(org_router)
 
 
 # ── Request Models ────────────────────────────────────────────────────────────
@@ -154,6 +174,73 @@ class AssistantHistoryItem(BaseModel):
 class AssistantChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     history: list[AssistantHistoryItem] = Field(default_factory=list)
+
+
+# ── Realtime WebSocket ────────────────────────────────────────────────────────
+
+@app.websocket("/api/ws")
+async def websocket_endpoint(websocket: WebSocket, token: str = Query(default="")):
+    if not token:
+        await websocket.close(code=1008, reason="Authentication token required")
+        return
+
+    try:
+        payload = decode_access_token(token)
+    except HTTPException as exc:
+        await websocket.close(code=1008, reason=exc.detail)
+        return
+
+    user_id = payload.get("sub")
+    if not user_id:
+        await websocket.close(code=1008, reason="Invalid token payload")
+        return
+
+    with SessionLocal() as db:
+        row = db.execute(
+            text(
+                """
+                SELECT u.id, u.role, u.status, e.id AS employee_id, e.team_id
+                FROM users u
+                LEFT JOIN employees e ON e.user_id = u.id
+                WHERE u.id = :uid
+                """
+            ),
+            {"uid": user_id},
+        ).mappings().first()
+
+    if not row or row["status"] in ("deactivated", "inactive"):
+        await websocket.close(code=1008, reason="Account unavailable")
+        return
+
+    conn = await realtime_manager.connect(
+        websocket,
+        user_id=row["id"],
+        role=row["role"],
+        employee_id=row["employee_id"],
+        team_id=row["team_id"],
+    )
+    try:
+        await websocket.send_json(
+            {
+                "event": "connected",
+                "data": {
+                    "userId": row["id"],
+                    "role": row["role"],
+                    "employeeId": row["employee_id"],
+                    "teamId": row["team_id"],
+                },
+            }
+        )
+        while True:
+            msg = await websocket.receive_text()
+            if msg.strip().lower() == "ping":
+                await websocket.send_json({"event": "pong"})
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        pass
+    finally:
+        await realtime_manager.disconnect(conn)
 
 
 # ── Health & Auth ─────────────────────────────────────────────────────────────
@@ -450,12 +537,28 @@ def create_task(
                 for_employee_id=body.assignedEmployeeId,
             )
 
+        record_audit_log(
+            db,
+            current_user["id"],
+            "task_created",
+            "task",
+            task_id,
+            {"title": body.title.strip(), "assignedEmployeeId": body.assignedEmployeeId},
+        )
         db.commit()
     except Exception:
         db.rollback()
         raise
 
-    return fetch_tasks(db, task_id=task_id)[0]
+    created_task = fetch_tasks(db, task_id=task_id)[0]
+    realtime_manager.emit_sync("task.created", created_task)
+    if body.assignedEmployeeId:
+        realtime_manager.emit_sync(
+            "notification.created",
+            {"type": "task_assigned", "taskId": task_id},
+            employee_ids=[body.assignedEmployeeId],
+        )
+    return created_task
 
 
 @app.patch("/api/tasks/{task_id}")
@@ -598,7 +701,7 @@ def update_task(
                     {"tid": task_id, "eid": m.employeeId, "role": m.role, "prog": m.progress},
                 )
 
-        changed_bits = [k for k in fields.keys()]
+        changed_bits = list(fields.keys())
         if changed_bits:
             log_activity(
                 db,
@@ -614,16 +717,18 @@ def update_task(
         db.rollback()
         raise
 
-    return fetch_tasks(db, task_id=task_id)[0]
+    updated_task = fetch_tasks(db, task_id=task_id)[0]
+    realtime_manager.emit_sync("task.updated", updated_task)
+    return updated_task
 
 
 @app.delete("/api/tasks/{task_id}")
 def delete_task(
     task_id: str,
-    _: dict = Depends(require_roles("manager", "admin")),
+    current_user: dict = Depends(require_roles("manager", "admin")),
     db: Session = Depends(get_db),
 ):
-    exists = db.execute(text("SELECT id FROM tasks WHERE id = :tid"), {"tid": task_id}).first()
+    exists = db.execute(text("SELECT id, title FROM tasks WHERE id = :tid"), {"tid": task_id}).mappings().first()
     if not exists:
         raise HTTPException(status_code=404, detail="Task not found.")
 
@@ -641,10 +746,20 @@ def delete_task(
         ):
             db.execute(text(f"DELETE FROM {table} WHERE task_id = :tid"), {"tid": task_id})
         db.execute(text("DELETE FROM tasks WHERE id = :tid"), {"tid": task_id})
+        record_audit_log(
+            db,
+            current_user["id"],
+            "task_deleted",
+            "task",
+            task_id,
+            {"title": exists["title"]},
+        )
         db.commit()
     except Exception:
         db.rollback()
         raise
+
+    realtime_manager.emit_sync("task.deleted", {"id": task_id})
     return {"deleted": True, "id": task_id}
 
 
@@ -678,7 +793,8 @@ def add_comment(
         },
     )
     db.commit()
-    return {
+
+    comment_data = {
         "id": cid,
         "taskId": task_id,
         "userId": current_user["id"],
@@ -688,6 +804,8 @@ def add_comment(
         "text": body.text.strip(),
         "createdAt": now,
     }
+    realtime_manager.emit_sync("task.comment_added", comment_data)
+    return comment_data
 
 
 @app.post("/api/tasks/{task_id}/feedback")
@@ -736,7 +854,10 @@ def submit_feedback(
         f"Review submitted (Quality: {body.quality}, Timeliness: {body.timeliness})",
     )
     db.commit()
-    return fetch_tasks(db, task_id=task_id)[0]
+
+    updated_task = fetch_tasks(db, task_id=task_id)[0]
+    realtime_manager.emit_sync("task.updated", updated_task)
+    return updated_task
 
 
 # ── AI Recommendation Engine ──────────────────────────────────────────────────
@@ -988,7 +1109,8 @@ def send_team_message(
         },
     )
     db.commit()
-    return {
+
+    msg_data = {
         "id": mid,
         "teamId": team_id,
         "senderUserId": current_user["id"],
@@ -999,6 +1121,13 @@ def send_team_message(
         "text": body.text.strip(),
         "createdAt": now,
     }
+    realtime_manager.emit_sync(
+        "team_message.created",
+        msg_data,
+        team_ids=[team_id],
+        roles=["manager", "admin"],
+    )
+    return msg_data
 
 
 # ── System Settings ───────────────────────────────────────────────────────────
@@ -1028,5 +1157,14 @@ def update_setting(
         ),
         {"key": key, "val": json.dumps(payload), "uid": current_user["id"]},
     )
+    record_audit_log(
+        db,
+        current_user["id"],
+        "setting_updated",
+        "system_setting",
+        key,
+        {"key": key},
+    )
     db.commit()
+    realtime_manager.emit_sync("settings.updated", {"key": key, "value": payload})
     return {"key": key, "value": payload}
