@@ -31,9 +31,8 @@ const employeeNav = [
   { icon: 'dashboard', label: 'My Dashboard', path: '/employee/dashboard' },
   { icon: 'assignment', label: 'My Tasks', path: '/employee/tasks' },
   { icon: 'person', label: 'My Profile & Skills', path: '/employee/profile' },
-  { icon: 'notifications', label: 'Notifications', path: '/employee/notifications' },
+  { icon: 'notifications', label: 'Notifications', path: '/employee/notifications', badge: 'notifications' },
   { icon: 'smart_toy', label: 'Ask Assi', path: '/employee/ask-assi' },
-];
 
 const adminNav = [
   { icon: 'dashboard', label: 'Admin Overview', path: '/admin/dashboard' },
@@ -47,10 +46,11 @@ const adminNav = [
 
 export default function Sidebar({ mobileOpen, onClose }) {
   const { user, logout } = useAuth();
-  const { getUnreadNotificationCount } = useApp();
+  const { getUnreadNotificationCount, getCurrentEmployeeId } = useApp();
   const navigate = useNavigate();
 
-  const unreadCount = getUnreadNotificationCount(user?.role);
+  const employeeId = user?.employeeId || getCurrentEmployeeId(user?.id);
+  const unreadCount = getUnreadNotificationCount(user?.role, employeeId);
 
   const getNavItems = () => {
     switch (user?.role) {
@@ -67,6 +67,9 @@ export default function Sidebar({ mobileOpen, onClose }) {
       : user?.role === ROLES.TEAM_LEAD ? '/team-lead'
         : user?.role === ROLES.ADMIN ? '/admin'
           : '/employee';
+      : user?.role === ROLES.TEAM_LEAD ? '/team-lead'
+    : user?.role === ROLES.ADMIN ? '/admin'
+      : '/employee';
 
   const handleLogout = () => {
     logout();
@@ -82,6 +85,9 @@ export default function Sidebar({ mobileOpen, onClose }) {
       : user?.role === ROLES.TEAM_LEAD ? 'badge-warning'
         : user?.role === ROLES.ADMIN ? 'badge-danger'
           : 'badge-success';
+      : user?.role === ROLES.TEAM_LEAD ? 'badge-warning'
+    : user?.role === ROLES.ADMIN ? 'badge-danger'
+      : 'badge-success';
 
   return (
     <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
@@ -113,6 +119,9 @@ export default function Sidebar({ mobileOpen, onClose }) {
           >
             <span className="material-symbols-outlined sidebar-icon">{item.icon}</span>
             <span className="sidebar-label">{item.label}</span>
+            {item.badge === 'notifications' && unreadCount > 0 && (
+              <span className="sidebar-count-pill">{unreadCount}</span>
+            )}
           </NavLink>
         ))}
       </nav>

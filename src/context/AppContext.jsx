@@ -1595,10 +1595,14 @@ export function AppProvider({ children }) {
   );
 
   const submitTaskReview = useCallback(async (taskId, feedback) => {
+    const quality = Number(feedback.quality);
+    const timelinessRaw = feedback.timeliness ?? feedback.quality;
     const updated = normalizeTask(
       await api.post(`/api/tasks/${taskId}/feedback`, {
-        quality: Number(feedback.quality),
-        timeliness: Number(feedback.timeliness),
+        quality,
+        timeliness: Number.isFinite(Number(timelinessRaw))
+          ? Number(timelinessRaw)
+          : quality,
         actualHours: Number(feedback.actualHours || 0),
         notes: feedback.notes || '',
       })
@@ -1611,8 +1615,10 @@ export function AppProvider({ children }) {
 
   const markNotificationRead = useCallback((id) => {
     dispatch({ type: 'MARK_NOTIFICATION_READ', payload: id });
-    if (id && !id.startsWith('n-')) {
-      api.patch(`/api/notifications/${id}/read`, {}).catch(() => null);
+    if (id && (typeof id !== 'string' || !id.startsWith('n-'))) {
+      api.patch(`/api/notifications/${id}/read`, {}).catch((err) => {
+        console.error('markNotificationRead failed:', err);
+      });
     }
   }, []);
 
@@ -1895,10 +1901,14 @@ export function AppProvider({ children }) {
   );
 
   const getUnreadNotificationCount = useCallback(
-    (role) =>
-      state.notifications.filter(
-        (n) => !n.read && (!n.forRole || n.forRole === role)
-      ).length,
+    (role, employeeId = null) =>
+      state.notifications.filter((n) => {
+        if (n.read) return false;
+        if (n.forEmployee) {
+          return employeeId ? n.forEmployee === employeeId : true;
+        }
+        return !n.forRole || n.forRole === role;
+      }).length,
     [state.notifications]
   );
 
