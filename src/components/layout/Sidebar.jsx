@@ -33,7 +33,7 @@ const employeeNav = [
   { icon: 'person', label: 'My Profile & Skills', path: '/employee/profile' },
   { icon: 'notifications', label: 'Notifications', path: '/employee/notifications', badge: 'notifications' },
   { icon: 'smart_toy', label: 'Ask Assi', path: '/employee/ask-assi' },
-
+]
 const adminNav = [
   { icon: 'dashboard', label: 'Admin Overview', path: '/admin/dashboard' },
   { icon: 'manage_accounts', label: 'Users & Roles', path: '/admin/users' },
@@ -67,9 +67,6 @@ export default function Sidebar({ mobileOpen, onClose }) {
       : user?.role === ROLES.TEAM_LEAD ? '/team-lead'
         : user?.role === ROLES.ADMIN ? '/admin'
           : '/employee';
-      : user?.role === ROLES.TEAM_LEAD ? '/team-lead'
-    : user?.role === ROLES.ADMIN ? '/admin'
-      : '/employee';
 
   const handleLogout = () => {
     logout();
@@ -85,9 +82,6 @@ export default function Sidebar({ mobileOpen, onClose }) {
       : user?.role === ROLES.TEAM_LEAD ? 'badge-warning'
         : user?.role === ROLES.ADMIN ? 'badge-danger'
           : 'badge-success';
-      : user?.role === ROLES.TEAM_LEAD ? 'badge-warning'
-    : user?.role === ROLES.ADMIN ? 'badge-danger'
-      : 'badge-success';
 
   return (
     <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
