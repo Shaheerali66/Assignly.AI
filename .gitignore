@@ -32,3 +32,4 @@ backend/.venv/
 .venv/
 __pycache__/
 *.pyc
+start-assignly.bat

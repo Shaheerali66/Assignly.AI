@@ -1,5 +1,6 @@
 import json
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -49,8 +50,8 @@ from helpers import (
     utc_now_iso,
 )
 from realtime import realtime_manager
-from routes_workflow import record_audit_log, router as workflow_router
 from routes_org import router as org_router
+from routes_workflow import ensure_leave_schema, record_audit_log, router as workflow_router
 
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 load_dotenv(dotenv_path=ENV_PATH)
@@ -61,7 +62,17 @@ raw_origins = os.getenv(
 )
 ALLOWED_ORIGINS = [o.strip() for o in raw_origins.split(",") if o.strip()]
 
-app = FastAPI(title="Assignly.AI API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        ensure_leave_schema()
+    except Exception as exc:
+        print(f"[startup] Warning: leave schema migration failed/skipped: {exc}")
+    yield
+
+
+app = FastAPI(title="Assignly.AI API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -770,12 +781,29 @@ def add_comment(
     current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    exists = db.execute(text("SELECT id FROM tasks WHERE id = :tid"), {"tid": task_id}).first()
-    if not exists:
+    task_row = db.execute(
+        text(
+            """
+            SELECT id, title, assigned_employee_id, assigned_team_id, team_lead_id
+            FROM tasks
+            WHERE id = :tid
+            """
+        ),
+        {"tid": task_id},
+    ).mappings().first()
+    if not task_row:
         raise HTTPException(status_code=404, detail="Task not found.")
+
+    member_ids = db.execute(
+        text("SELECT employee_id FROM task_team_members WHERE task_id = :tid"),
+        {"tid": task_id},
+    ).scalars().all()
 
     cid = new_id("c")
     now = utc_now_iso()
+    clean_text = body.text.strip()
+    is_blocker = body.type == "blocker"
+
     db.execute(
         text(
             """
@@ -788,10 +816,72 @@ def add_comment(
             "tid": task_id,
             "uid": current_user["id"],
             "ctype": body.type,
-            "txt": body.text.strip(),
+            "txt": clean_text,
             "cat": now,
         },
     )
+
+    # Persist real-time DB notifications for relevant participants
+    sender_emp_id = current_user.get("employee_id")
+    sender_role = current_user["role"]
+    snippet = clean_text if len(clean_text) <= 100 else f"{clean_text[:97]}..."
+    notif_type = "high_risk" if is_blocker else "task_comment"
+    notif_title = "Blocker Reported" if is_blocker else "New Task Comment"
+
+    notified_emp_ids: list[str] = []
+    notify_managers = False
+
+    if sender_role in ("manager", "teamLead", "admin"):
+        candidates = set(member_ids)
+        if task_row["assigned_employee_id"]:
+            candidates.add(task_row["assigned_employee_id"])
+        candidates.discard(sender_emp_id)
+        for eid in candidates:
+            if not eid:
+                continue
+            create_notification(
+                db,
+                notif_type=notif_type,
+                title=notif_title,
+                message=f'{current_user["name"]} on "{task_row["title"]}": {snippet}',
+                link=f"/employee/tasks/{task_id}",
+                for_role="employee",
+                for_employee_id=eid,
+            )
+            notified_emp_ids.append(eid)
+        if is_blocker and sender_role == "teamLead":
+            notify_managers = True
+            create_notification(
+                db,
+                notif_type=notif_type,
+                title=notif_title,
+                message=f'{current_user["name"]} logged a blocker on "{task_row["title"]}": {snippet}',
+                link=f"/manager/tasks/{task_id}",
+                for_role="manager",
+            )
+    else:
+        notify_managers = True
+        create_notification(
+            db,
+            notif_type=notif_type,
+            title=notif_title,
+            message=f'{current_user["name"]} on "{task_row["title"]}": {snippet}',
+            link=f"/manager/tasks/{task_id}",
+            for_role="manager",
+        )
+        lead_id = task_row["team_lead_id"]
+        if lead_id and lead_id != sender_emp_id:
+            create_notification(
+                db,
+                notif_type=notif_type,
+                title=notif_title,
+                message=f'{current_user["name"]} on "{task_row["title"]}": {snippet}',
+                link=f"/tasks/{task_id}",
+                for_role="teamLead",
+                for_employee_id=lead_id,
+            )
+            notified_emp_ids.append(lead_id)
+
     db.commit()
 
     comment_data = {
@@ -801,10 +891,17 @@ def add_comment(
         "userName": current_user["name"],
         "userAvatar": current_user["avatar"],
         "type": body.type,
-        "text": body.text.strip(),
+        "text": clean_text,
         "createdAt": now,
     }
     realtime_manager.emit_sync("task.comment_added", comment_data)
+    if notify_managers or notified_emp_ids:
+        realtime_manager.emit_sync(
+            "notification.created",
+            {"type": notif_type, "taskId": task_id},
+            roles=["manager"] if notify_managers else None,
+            employee_ids=notified_emp_ids or None,
+        )
     return comment_data
 
 
@@ -815,11 +912,20 @@ def submit_feedback(
     current_user: dict = Depends(require_roles("manager", "teamLead", "admin")),
     db: Session = Depends(get_db),
 ):
-    exists = db.execute(text("SELECT id FROM tasks WHERE id = :tid"), {"tid": task_id}).first()
-    if not exists:
+    task_row = db.execute(
+        text("SELECT id, title, assigned_employee_id FROM tasks WHERE id = :tid"),
+        {"tid": task_id},
+    ).mappings().first()
+    if not task_row:
         raise HTTPException(status_code=404, detail="Task not found.")
 
+    member_ids = db.execute(
+        text("SELECT employee_id FROM task_team_members WHERE task_id = :tid"),
+        {"tid": task_id},
+    ).scalars().all()
+
     now = utc_now_iso()
+    clean_notes = body.notes.strip()
     db.execute(
         text(
             """
@@ -841,7 +947,7 @@ def submit_feedback(
             "q": body.quality,
             "tm": body.timeliness,
             "hrs": body.actualHours,
-            "notes": body.notes.strip(),
+            "notes": clean_notes,
             "rat": now,
         },
     )
@@ -853,10 +959,43 @@ def submit_feedback(
         "feedback",
         f"Review submitted (Quality: {body.quality}, Timeliness: {body.timeliness})",
     )
+
+    reviewer_emp_id = current_user.get("employee_id")
+    candidates = set(member_ids)
+    if task_row["assigned_employee_id"]:
+        candidates.add(task_row["assigned_employee_id"])
+    candidates.discard(reviewer_emp_id)
+
+    snippet = clean_notes if len(clean_notes) <= 90 else f"{clean_notes[:87]}..."
+    msg = f'{current_user["name"]} submitted feedback on "{task_row["title"]}" (Quality: {body.quality}/5).'
+    if snippet:
+        msg += f" {snippet}"
+
+    notified_emp_ids: list[str] = []
+    for eid in candidates:
+        if not eid:
+            continue
+        create_notification(
+            db,
+            notif_type="task_feedback",
+            title="Feedback Received",
+            message=msg,
+            link=f"/employee/tasks/{task_id}",
+            for_role="employee",
+            for_employee_id=eid,
+        )
+        notified_emp_ids.append(eid)
+
     db.commit()
 
     updated_task = fetch_tasks(db, task_id=task_id)[0]
     realtime_manager.emit_sync("task.updated", updated_task)
+    if notified_emp_ids:
+        realtime_manager.emit_sync(
+            "notification.created",
+            {"type": "task_feedback", "taskId": task_id},
+            employee_ids=notified_emp_ids,
+        )
     return updated_task
 
 
