@@ -8,12 +8,32 @@ function emitAuthChange() {
   window.dispatchEvent(new Event('assignly:auth-change'));
 }
 
+function clearLegacyUserCache() {
+  try {
+    localStorage.removeItem('assignly_user');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function authReducer(state, action) {
   switch (action.type) {
     case 'LOGIN':
-      return { ...state, user: action.payload, isAuthenticated: true, loading: false, error: null };
+      return {
+        ...state,
+        user: action.payload,
+        isAuthenticated: true,
+        loading: false,
+        error: null,
+      };
     case 'LOGOUT':
-      return { ...state, user: null, isAuthenticated: false, loading: false, error: null };
+      return {
+        ...state,
+        user: null,
+        isAuthenticated: false,
+        loading: false,
+        error: null,
+      };
     case 'SET_ERROR':
       return { ...state, error: action.payload, loading: false };
     case 'SET_LOADING':
@@ -38,6 +58,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let active = true;
     const token = getToken();
+    clearLegacyUserCache();
 
     if (!token) {
       dispatch({ type: 'SET_LOADING', payload: false });
@@ -48,7 +69,6 @@ export function AuthProvider({ children }) {
       .get('/api/auth/me')
       .then((user) => {
         if (!active) return;
-        localStorage.setItem('assignly_user', JSON.stringify(user));
         dispatch({ type: 'LOGIN', payload: user });
         emitAuthChange();
       })
@@ -56,8 +76,8 @@ export function AuthProvider({ children }) {
         if (!active) return;
         if (err.status === 401 || err.status === 403) {
           clearToken();
-          localStorage.removeItem('assignly_user');
         }
+        clearLegacyUserCache();
         dispatch({ type: 'LOGOUT' });
         emitAuthChange();
       });
@@ -76,7 +96,7 @@ export function AuthProvider({ children }) {
       });
 
       setToken(data.token);
-      localStorage.setItem('assignly_user', JSON.stringify(data.user));
+      clearLegacyUserCache();
       dispatch({ type: 'LOGIN', payload: data.user });
       emitAuthChange();
       return data.user;
@@ -87,15 +107,53 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const signup = async () => {
-    const message = 'Account registration endpoint is not enabled yet. Please use a demo account.';
-    dispatch({ type: 'SET_ERROR', payload: message });
-    throw new Error(message);
+  // Supports both signup({ name, email, password, ... }) and signup(name, email, password, extra)
+  const signup = async (payloadOrName, emailArg, passwordArg, extra = {}) => {
+    dispatch({ type: 'SET_LOADING', payload: true });
+    try {
+      const body =
+        typeof payloadOrName === 'object' && payloadOrName !== null
+          ? {
+            name: (payloadOrName.name || '').trim(),
+            email: (payloadOrName.email || '').trim(),
+            username: payloadOrName.username?.trim() || undefined,
+            password: payloadOrName.password,
+            title: payloadOrName.title?.trim() || 'Team Member',
+            department: payloadOrName.department || 'Engineering',
+            phone: payloadOrName.phone?.trim() || undefined,
+            avatar: payloadOrName.avatar || undefined,
+          }
+          : {
+            name: (payloadOrName || '').trim(),
+            email: (emailArg || '').trim(),
+            password: passwordArg,
+            title: extra.title?.trim() || 'Team Member',
+            department: extra.department || 'Engineering',
+            phone: extra.phone?.trim() || undefined,
+          };
+
+      const data = await api.post('/api/auth/signup', body);
+      setToken(data.token);
+      clearLegacyUserCache();
+      dispatch({ type: 'LOGIN', payload: data.user });
+      emitAuthChange();
+      return data.user;
+    } catch (err) {
+      const message = err.message || 'Could not create account';
+      dispatch({ type: 'SET_ERROR', payload: message });
+      throw new Error(message);
+    }
+  };
+
+  const updateProfile = async (updates) => {
+    const updated = await api.patch('/api/auth/me', updates);
+    dispatch({ type: 'UPDATE_USER', payload: updated });
+    return updated;
   };
 
   const logout = () => {
     clearToken();
-    localStorage.removeItem('assignly_user');
+    clearLegacyUserCache();
     dispatch({ type: 'LOGOUT' });
     emitAuthChange();
   };
@@ -104,16 +162,31 @@ export function AuthProvider({ children }) {
 
   const getRoleRedirect = (role) => {
     switch (role) {
-      case ROLES.MANAGER: return '/manager/dashboard';
-      case ROLES.TEAM_LEAD: return '/team-lead/dashboard';
-      case ROLES.EMPLOYEE: return '/employee/dashboard';
-      case ROLES.ADMIN: return '/admin/dashboard';
-      default: return '/login';
+      case ROLES.MANAGER:
+        return '/manager/dashboard';
+      case ROLES.TEAM_LEAD:
+        return '/team-lead/dashboard';
+      case ROLES.EMPLOYEE:
+        return '/employee/dashboard';
+      case ROLES.ADMIN:
+        return '/admin/dashboard';
+      default:
+        return '/login';
     }
   };
 
   return (
-    <AuthContext.Provider value={{ ...state, login, signup, logout, clearError, getRoleRedirect }}>
+    <AuthContext.Provider
+      value={{
+        ...state,
+        login,
+        signup,
+        updateProfile,
+        logout,
+        clearError,
+        getRoleRedirect,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
