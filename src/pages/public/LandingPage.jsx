@@ -58,6 +58,29 @@ const coreFeatures = [
   },
 ];
 
+const askAssiPillars = [
+  {
+    icon: 'shield_lock',
+    title: 'Role-Scoped Data Security',
+    desc: 'Answers are strictly filtered by your dashboard permissions. Employees see only their own tasks, Team Leads see only their assigned team, Managers get org-wide visibility, and Admins access system settings and user counts.',
+  },
+  {
+    icon: 'insights',
+    title: 'Live Task & Risk Insights',
+    desc: 'Ask about overdue deadlines, unassigned tasks, team workload, and high-risk items directly in plain English or Roman Urdu.',
+  },
+  {
+    icon: 'code',
+    title: 'Built-In Coding & Technical Help',
+    desc: 'Get clean, formatted code blocks and debugging help alongside your daily project workflows without switching tabs.',
+  },
+  {
+    icon: 'admin_panel_settings',
+    title: 'Instant Admin & System Overview',
+    desc: 'Administrators can query role-wise user counts, skill taxonomy metrics, AI weighting settings, and working calendar schedules in seconds.',
+  },
+];
+
 const workflowSteps = [
   { num: '01', title: 'Create Task', desc: 'Manager enters title, description, priority, and deadline.' },
   { num: '02', title: 'AI Analyzes', desc: 'System extracts skills, checks workload, and ranks candidates.' },
@@ -288,8 +311,102 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Ask Assi Showcase Section */}
+      <section className="lp-section lp-bg-white" id="ask-assi">
+        <div className="container">
+          <div className="lp-section-header">
+            <span className="badge badge-primary" style={{ marginBottom: 8, display: 'inline-block' }}>
+              Built-In AI Assistant
+            </span>
+            <h2 className="page-title">Meet Ask Assi - Your Built-In AI Workspace Assistant</h2>
+            <p className="lp-section-desc">
+              Embedded directly in the left sidebar of every Assignly dashboard — Employee, Team Lead, Manager, and Admin — for instant, role-scoped answers.
+            </p>
+          </div>
+
+          <div className="lp-compare-cards" style={{ alignItems: 'stretch' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {askAssiPillars.map(pillar => (
+                <div key={pillar.title} className="lp-flat-card">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                    <span className="material-symbols-outlined" style={{ fontSize: 20, color: 'var(--primary)' }}>
+                      {pillar.icon}
+                    </span>
+                    <h3 className="card-title">{pillar.title}</h3>
+                  </div>
+                  <p className="lp-card-desc">{pillar.desc}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="lp-flat-card lp-flat-card-accent" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: 20, color: 'var(--primary)' }}>
+                    smart_toy
+                  </span>
+                  <strong style={{ fontSize: 14, color: 'var(--text-primary)' }}>Ask Assi · Live Preview</strong>
+                </div>
+                <span className="badge badge-success">Manager Role</span>
+              </div>
+
+              <div
+                style={{
+                  alignSelf: 'flex-end',
+                  backgroundColor: 'var(--primary)',
+                  color: '#ffffff',
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                  fontSize: 13,
+                  maxWidth: '85%',
+                }}
+              >
+                High risk aur unassigned tasks kaun se hain?
+              </div>
+
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface, #ffffff)',
+                  border: '1px solid var(--border-default, #e2e8f0)',
+                  borderRadius: 8,
+                  padding: 12,
+                  fontSize: 13,
+                }}
+              >
+                <p style={{ margin: '0 0 10px', color: 'var(--text-primary)' }}>
+                  Here is the current summary of flagged tasks in your workspace:
+                </p>
+                <div className="table-wrap">
+                  <table className="data-table" style={{ fontSize: 12 }}>
+                    <thead>
+                      <tr>
+                        <th>Task</th>
+                        <th>Assignee</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Payment API Integration</td>
+                        <td>Unassigned</td>
+                        <td><span className="badge badge-warning">Action Needed</span></td>
+                      </tr>
+                      <tr>
+                        <td>QA Regression Suite</td>
+                        <td>Usman (85% load)</td>
+                        <td><span className="badge badge-danger">High Risk</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* 2.6 How It Works (4-Step Horizontal Flow) */}
-      <section className="lp-section lp-bg-white" id="how-it-works">
+      <section className="lp-section lp-bg-app" id="how-it-works">
         <div className="container">
           <div className="lp-section-header">
             <h2 className="page-title">How It Works</h2>
@@ -310,7 +427,7 @@ export default function LandingPage() {
       </section>
 
       {/* 2.7 Real-Life Example Section */}
-      <section className="lp-section lp-bg-app" id="example">
+      <section className="lp-section lp-bg-white" id="example">
         <div className="container">
           <div className="lp-section-header">
             <h2 className="page-title">Real-Life Example: E-Commerce Website</h2>
@@ -350,7 +467,7 @@ export default function LandingPage() {
       </section>
 
       {/* 2.8 Competitor Comparison Table */}
-      <section className="lp-section lp-bg-white" id="comparison">
+      <section className="lp-section lp-bg-app" id="comparison">
         <div className="container">
           <div className="lp-section-header">
             <h2 className="page-title">Platform Comparison</h2>
@@ -393,7 +510,7 @@ export default function LandingPage() {
       </section>
 
       {/* 2.9 Pricing Section (4-Column Flat Cards) */}
-      <section className="lp-section lp-bg-app" id="pricing">
+      <section className="lp-section lp-bg-white" id="pricing">
         <div className="container">
           <div className="lp-section-header">
             <h2 className="page-title">Illustrative Pricing Plans</h2>
@@ -441,7 +558,7 @@ export default function LandingPage() {
       </section>
 
       {/* 2.10 Team Section */}
-      <section className="lp-section lp-bg-white" id="team">
+      <section className="lp-section lp-bg-app" id="team">
         <div className="container">
           <div className="lp-section-header">
             <h2 className="page-title">Project Team</h2>

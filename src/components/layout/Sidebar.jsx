@@ -14,6 +14,7 @@ const managerNav = [
   { icon: 'groups', label: 'Employees & Skills', path: '/manager/employees' },
   { icon: 'warning', label: 'Risk & Reassignment', path: '/manager/risks' },
   { icon: 'bar_chart', label: 'Analytics & Evaluation', path: '/manager/analytics' },
+  { icon: 'smart_toy', label: 'Ask Assi', path: '/manager/ask-assi' },
 ];
 
 const teamLeadNav = [
@@ -23,6 +24,7 @@ const teamLeadNav = [
   { icon: 'folder', label: 'Projects', path: '/team-lead/projects' },
   { icon: 'auto_awesome', label: 'AI Insights', path: '/team-lead/ai-insights' },
   { icon: 'bar_chart', label: 'Performance', path: '/team-lead/performance' },
+  { icon: 'smart_toy', label: 'Ask Assi', path: '/team-lead/ask-assi' },
 ];
 
 const employeeNav = [
@@ -30,6 +32,7 @@ const employeeNav = [
   { icon: 'assignment', label: 'My Tasks', path: '/employee/tasks' },
   { icon: 'person', label: 'My Profile & Skills', path: '/employee/profile' },
   { icon: 'notifications', label: 'Notifications', path: '/employee/notifications' },
+  { icon: 'smart_toy', label: 'Ask Assi', path: '/employee/ask-assi' },
 ];
 
 const adminNav = [
@@ -39,6 +42,7 @@ const adminNav = [
   { icon: 'sell', label: 'Skill Categories', path: '/admin/skills' },
   { icon: 'calendar_month', label: 'Working Calendars', path: '/admin/calendars' },
   { icon: 'settings', label: 'System Settings', path: '/admin/settings' },
+  { icon: 'smart_toy', label: 'Ask Assi', path: '/admin/ask-assi' },
 ];
 
 export default function Sidebar({ mobileOpen, onClose }) {
@@ -60,9 +64,9 @@ export default function Sidebar({ mobileOpen, onClose }) {
 
   const basePath =
     user?.role === ROLES.MANAGER ? '/manager'
-    : user?.role === ROLES.TEAM_LEAD ? '/team-lead'
-    : user?.role === ROLES.ADMIN ? '/admin'
-    : '/employee';
+      : user?.role === ROLES.TEAM_LEAD ? '/team-lead'
+        : user?.role === ROLES.ADMIN ? '/admin'
+          : '/employee';
 
   const handleLogout = () => {
     logout();
@@ -75,9 +79,9 @@ export default function Sidebar({ mobileOpen, onClose }) {
 
   const roleBadgeClass =
     user?.role === ROLES.MANAGER ? 'badge-primary'
-    : user?.role === ROLES.TEAM_LEAD ? 'badge-warning'
-    : user?.role === ROLES.ADMIN ? 'badge-danger'
-    : 'badge-success';
+      : user?.role === ROLES.TEAM_LEAD ? 'badge-warning'
+        : user?.role === ROLES.ADMIN ? 'badge-danger'
+          : 'badge-success';
 
   return (
     <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>

@@ -40,6 +40,7 @@ import TaskDetailPage from '../pages/common/TaskDetailPage';
 import NotificationsPage from '../pages/common/NotificationsPage';
 import ProfilePage from '../pages/common/ProfilePage';
 import SettingsPage from '../pages/common/SettingsPage';
+import AskAssiChat from '../components/AskAssiChat';
 
 const router = createBrowserRouter([
   {
@@ -100,6 +101,7 @@ const router = createBrowserRouter([
       { path: 'reassign/:taskId', element: <AIRecommendations /> },
       { path: 'skills', element: <SkillsIntelligence /> },
       { path: 'analytics', element: <AnalyticsPage /> },
+      { path: 'ask-assi', element: <AskAssiChat /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'settings', element: <SettingsPage /> },
@@ -120,6 +122,7 @@ const router = createBrowserRouter([
       { path: 'ai-insights', element: <TeamAIInsights /> },
       { path: 'workload', element: <TeamLeadDashboard /> },
       { path: 'performance', element: <AnalyticsPage /> },
+      { path: 'ask-assi', element: <AskAssiChat /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'settings', element: <SettingsPage /> },
@@ -140,6 +143,7 @@ const router = createBrowserRouter([
       { path: 'ai-insights', element: <AIRecommendations /> },
       { path: 'performance', element: <EmployeeDashboard /> },
       { path: 'skills', element: <SkillsIntelligence /> },
+      { path: 'ask-assi', element: <AskAssiChat /> },
       { path: 'notifications', element: <NotificationsPage /> },
       { path: 'profile', element: <ProfilePage /> },
       { path: 'settings', element: <SettingsPage /> },
@@ -158,6 +162,7 @@ const router = createBrowserRouter([
       { path: 'teams', element: <AdminTeams /> },
       { path: 'skills', element: <AdminSkills /> },
       { path: 'calendars', element: <AdminCalendars /> },
+      { path: 'ask-assi', element: <AskAssiChat /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
     ],
