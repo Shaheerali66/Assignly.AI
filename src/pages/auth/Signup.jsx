@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { ROLES, ROLE_LABELS, DEPARTMENTS } from '../../types/constants';
+import { DEPARTMENTS } from '../../types/constants';
 import { BrandLogo } from '../../components/ui/FlatUI';
 import './Login.css';
-
-const roleOrder = [ROLES.MANAGER, ROLES.EMPLOYEE, ROLES.ADMIN, ROLES.TEAM_LEAD];
 
 export default function Signup() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState(ROLES.MANAGER);
   const [department, setDepartment] = useState('Engineering');
   const [title, setTitle] = useState('');
   const { signup, error, loading, clearError, getRoleRedirect } = useAuth();
@@ -21,7 +19,14 @@ export default function Signup() {
     e.preventDefault();
     clearError();
     try {
-      const user = await signup({ name, email, password, role, department, title });
+      const user = await signup({
+        name,
+        email,
+        username: username.trim() || undefined,
+        password,
+        department,
+        title,
+      });
       navigate(getRoleRedirect(user.role));
     } catch {
       /* handled in context */
@@ -35,7 +40,7 @@ export default function Signup() {
           <Link to="/"><BrandLogo size={32} /></Link>
           <h2 className="auth-tagline">Right Task, Right Person, Right Time.</h2>
           <p className="auth-subcopy">
-            Create a local demo account to test task creation, candidate matching, workload tracking, and team assignment flows.
+            Create an account to join your workspace with real-time task updates, leave tracking, and transparent workload visibility.
           </p>
           <ul className="auth-bullets">
             <li className="auth-bullet">
@@ -48,7 +53,7 @@ export default function Signup() {
             </li>
             <li className="auth-bullet">
               <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--primary)' }}>check_circle</span>
-              <span>All changes persist locally inside your browser session.</span>
+              <span>Changes sync live across sessions and connected team members.</span>
             </li>
           </ul>
         </div>
@@ -62,7 +67,9 @@ export default function Signup() {
 
           <div>
             <h1 className="page-title">Create Account</h1>
-            <p className="page-header-subtitle">Set up your profile and select your workspace role.</p>
+            <p className="page-header-subtitle">
+              New accounts start with the Employee role; an Admin can adjust roles later from Users &amp; Roles.
+            </p>
           </div>
 
           {error && (
@@ -74,48 +81,84 @@ export default function Signup() {
 
           <form onSubmit={handleSubmit} className="auth-form">
             <div className="input-group">
-              <label className="input-label">Role (FYP demo selector)</label>
-              <div className="auth-role-tabs" role="tablist" aria-label="Role selector">
-                {roleOrder.map(r => (
-                  <button
-                    key={r}
-                    type="button"
-                    role="tab"
-                    aria-selected={role === r}
-                    className={`auth-role-tab ${role === r ? 'active' : ''}`}
-                    onClick={() => setRole(r)}
-                  >
-                    {r === ROLES.TEAM_LEAD ? 'Lead' : ROLE_LABELS[r]}
-                  </button>
-                ))}
+              <label className="input-label" htmlFor="reg-name">Full Name</label>
+              <input
+                id="reg-name"
+                type="text"
+                className="input-field"
+                placeholder="Sara Ahmed"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-row-2">
+              <div className="input-group">
+                <label className="input-label" htmlFor="reg-email">Email</label>
+                <input
+                  id="reg-email"
+                  type="email"
+                  className="input-field"
+                  placeholder="sara@company.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="input-group">
+                <label className="input-label" htmlFor="reg-username">Username (optional)</label>
+                <input
+                  id="reg-username"
+                  type="text"
+                  className="input-field"
+                  placeholder="sara.ahmed"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
               </div>
             </div>
 
             <div className="input-group">
-              <label className="input-label" htmlFor="reg-name">Full Name</label>
-              <input id="reg-name" type="text" className="input-field" placeholder="Sara Ahmed" value={name} onChange={e => setName(e.target.value)} required />
-            </div>
-
-            <div className="input-group">
-              <label className="input-label" htmlFor="reg-email">Email</label>
-              <input id="reg-email" type="email" className="input-field" placeholder="sara@company.com" value={email} onChange={e => setEmail(e.target.value)} required />
-            </div>
-
-            <div className="input-group">
               <label className="input-label" htmlFor="reg-password">Password</label>
-              <input id="reg-password" type="password" className="input-field" placeholder="Minimum 6 characters" value={password} onChange={e => setPassword(e.target.value)} required minLength={6} />
+              <input
+                id="reg-password"
+                type="password"
+                className="input-field"
+                placeholder="Minimum 6 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+              />
             </div>
 
             <div className="form-row-2">
               <div className="input-group">
                 <label className="input-label" htmlFor="reg-dept">Department</label>
-                <select id="reg-dept" className="select-field" value={department} onChange={e => setDepartment(e.target.value)}>
-                  {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+                <select
+                  id="reg-dept"
+                  className="select-field"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                >
+                  {DEPARTMENTS.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div className="input-group">
                 <label className="input-label" htmlFor="reg-title">Job Title</label>
-                <input id="reg-title" type="text" className="input-field" placeholder="e.g. Frontend Dev" value={title} onChange={e => setTitle(e.target.value)} />
+                <input
+                  id="reg-title"
+                  type="text"
+                  className="input-field"
+                  placeholder="e.g. Frontend Dev"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
               </div>
             </div>
 

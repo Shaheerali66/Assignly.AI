@@ -8,24 +8,25 @@ import { Avatar, ProgressBar, PriorityBadge, EmptyState, WorkloadBar } from '../
 import './AIRecommendations.css';
 
 export default function AIRecommendations() {
-  const { employees, tasks, assignTaskIndividual, reassignTask, addReassignmentHistory } = useApp();
+  const { employees, tasks, assignTaskIndividual, reassignTask } = useApp();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const { taskId: routeTaskId } = useParams();
 
   const [selectedTaskId, setSelectedTaskId] = useState(routeTaskId || '');
+  const [assigningId, setAssigningId] = useState(null);
 
   const targetTask = useMemo(() => {
     const id = routeTaskId || selectedTaskId;
     if (id) {
-      const found = tasks.find(t => t.id === id);
+      const found = tasks.find((t) => t.id === id);
       if (found) return found;
     }
-    const unassigned = tasks.find(t => t.status === TASK_STATUS.TODO && !t.assignedTo);
+    const unassigned = tasks.find((t) => t.status === TASK_STATUS.TODO && !t.assignedTo);
     return unassigned || tasks[0] || null;
   }, [routeTaskId, selectedTaskId, tasks]);
 
-  const activeEmployees = employees.filter(e => e.status !== 'deactivated');
+  const activeEmployees = employees.filter((e) => e.status !== 'deactivated');
   const rankedCandidates = targetTask ? rankCandidates(activeEmployees, targetTask).slice(0, 5) : [];
 
   const [compareOpen, setCompareOpen] = useState(false);
@@ -36,42 +37,72 @@ export default function AIRecommendations() {
 
   const handleOpenCompare = (empId) => {
     const first = empId || rankedCandidates[0]?.employee.id || '';
-    const second = rankedCandidates.find(c => c.employee.id !== first)?.employee.id || rankedCandidates[0]?.employee.id || '';
+    const second =
+      rankedCandidates.find((c) => c.employee.id !== first)?.employee.id ||
+      rankedCandidates[0]?.employee.id ||
+      '';
     setCompareA(first);
     setCompareB(second);
     setCompareOpen(true);
   };
 
-  const handleApproveAssign = (empId) => {
-    if (!targetTask) return;
-    const emp = employees.find(e => e.id === empId);
-    const score = rankedCandidates.find(c => c.employee.id === empId)?.finalScore;
-    if (targetTask.assignedTo && targetTask.assignedTo !== empId) {
-      const oldEmp = employees.find(e => e.id === targetTask.assignedTo);
-      reassignTask(targetTask.id, empId);
-      addReassignmentHistory({
-        taskId: targetTask.id,
-        taskTitle: targetTask.title,
-        fromName: oldEmp?.name || 'Previous Assignee',
-        toName: emp?.name || 'New Assignee',
-        reason: 'Manager approved reassignment via AI Recommendations.',
-      });
-    } else {
-      assignTaskIndividual(targetTask.id, empId, { auto: false, matchScore: score });
+  const handleApproveAssign = async (empId) => {
+    if (!targetTask || assigningId) return;
+    const emp = employees.find((e) => e.id === empId);
+    const score = rankedCandidates.find((c) => c.employee.id === empId)?.finalScore;
+    setAssigningId(empId);
+    try {
+      if (targetTask.assignedTo && targetTask.assignedTo !== empId) {
+        const res = await reassignTask(
+          targetTask.id,
+          empId,
+          'Manager approved reassignment via AI Recommendations.'
+        );
+        showToast(
+          res?.status === 'pending'
+            ? `Reassignment request submitted for ${emp?.name || 'employee'}.`
+            : `Reassigned "${targetTask.title}" to ${emp?.name || 'employee'}.`,
+          'success'
+        );
+      } else {
+        await assignTaskIndividual(targetTask.id, empId, { auto: false, matchScore: score });
+        showToast(`Assigned "${targetTask.title}" to ${emp?.name || 'employee'}.`, 'success');
+      }
+      setCompareOpen(false);
+      navigate('/manager/tasks');
+    } catch (err) {
+      showToast(err.message || 'Failed to assign task.', 'error');
+    } finally {
+      setAssigningId(null);
     }
-    showToast(`Assigned "${targetTask.title}" to ${emp?.name || 'employee'}.`, 'success');
-    navigate('/manager/tasks');
   };
 
   const handleRejectSubmit = (empId) => {
-    const emp = employees.find(e => e.id === empId);
-    showToast(`Skipped ${emp?.name || 'candidate'}${rejectReason ? ` — "${rejectReason}"` : ''}.`, 'info');
+    const emp = employees.find((e) => e.id === empId);
+    showToast(
+      `Skipped ${emp?.name || 'candidate'}${rejectReason ? ` — "${rejectReason}"` : ''}.`,
+      'info'
+    );
     setRejectingId(null);
     setRejectReason('');
   };
 
-  const simA = targetTask && compareA ? simulateWhatIf(employees.find(e => e.id === compareA) || rankedCandidates[0]?.employee, targetTask, employees) : null;
-  const simB = targetTask && compareB ? simulateWhatIf(employees.find(e => e.id === compareB) || rankedCandidates[1]?.employee, targetTask, employees) : null;
+  const simA =
+    targetTask && compareA
+      ? simulateWhatIf(
+        activeEmployees.find((e) => e.id === compareA) || rankedCandidates[0]?.employee,
+        targetTask,
+        activeEmployees
+      )
+      : null;
+  const simB =
+    targetTask && compareB
+      ? simulateWhatIf(
+        activeEmployees.find((e) => e.id === compareB) || rankedCandidates[1]?.employee,
+        targetTask,
+        activeEmployees
+      )
+      : null;
 
   if (!targetTask) {
     return (
@@ -99,14 +130,20 @@ export default function AIRecommendations() {
             className="select-field"
             style={{ width: 240 }}
             value={targetTask.id}
-            onChange={e => setSelectedTaskId(e.target.value)}
+            onChange={(e) => setSelectedTaskId(e.target.value)}
             aria-label="Select task"
           >
-            {tasks.map(t => (
-              <option key={t.id} value={t.id}>{t.title}</option>
+            {tasks.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
             ))}
           </select>
-          <button type="button" className="btn btn-secondary" onClick={() => handleOpenCompare(rankedCandidates[0]?.employee.id)}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => handleOpenCompare(rankedCandidates[0]?.employee.id)}
+          >
             Compare Top 2
           </button>
         </div>
@@ -120,8 +157,10 @@ export default function AIRecommendations() {
             <PriorityBadge priority={targetTask.priority} />
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {(targetTask.requiredSkills || []).map(s => (
-              <span key={s} className="skill-chip skill-chip-primary">{s}</span>
+            {(targetTask.requiredSkills || []).map((s) => (
+              <span key={s} className="skill-chip skill-chip-primary">
+                {s}
+              </span>
             ))}
           </div>
         </div>
@@ -141,6 +180,7 @@ export default function AIRecommendations() {
       <div className="candidate-list">
         {rankedCandidates.map((cand, idx) => {
           const isTop = idx === 0;
+          const isBusy = assigningId === cand.employee.id;
           return (
             <div key={cand.employee.id} className={`candidate-card ${isTop ? 'top-rank' : ''}`}>
               <div className="candidate-header">
@@ -163,36 +203,55 @@ export default function AIRecommendations() {
 
                 <div className="candidate-score-box">
                   <span className="candidate-score-val">{cand.finalScore}% Match</span>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Illustrative weighted score</span>
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    Illustrative weighted score
+                  </span>
                 </div>
               </div>
 
               {/* 4 Flat Mini-Bars */}
               <div className="breakdown-grid-4">
                 <div className="breakdown-mini">
-                  <div className="breakdown-mini-top"><span>Skill Match</span><span>{cand.breakdown.skillMatch}%</span></div>
+                  <div className="breakdown-mini-top">
+                    <span>Skill Match</span>
+                    <span>{cand.breakdown.skillMatch}%</span>
+                  </div>
                   <ProgressBar value={cand.breakdown.skillMatch} tone="primary" showLabel={false} small />
                 </div>
                 <div className="breakdown-mini">
-                  <div className="breakdown-mini-top"><span>Availability</span><span>{cand.breakdown.availability}%</span></div>
+                  <div className="breakdown-mini-top">
+                    <span>Availability</span>
+                    <span>{cand.breakdown.availability}%</span>
+                  </div>
                   <ProgressBar value={cand.breakdown.availability} tone="success" showLabel={false} small />
                 </div>
                 <div className="breakdown-mini">
-                  <div className="breakdown-mini-top"><span>Current Workload</span><span>{cand.employee.workload}%</span></div>
+                  <div className="breakdown-mini-top">
+                    <span>Current Workload</span>
+                    <span>{cand.employee.workload}%</span>
+                  </div>
                   <WorkloadBar value={cand.employee.workload} showLabel={false} small />
                 </div>
                 <div className="breakdown-mini">
-                  <div className="breakdown-mini-top"><span>Relevant Experience</span><span>{cand.breakdown.experience}%</span></div>
+                  <div className="breakdown-mini-top">
+                    <span>Relevant Experience</span>
+                    <span>{cand.breakdown.experience}%</span>
+                  </div>
                   <ProgressBar value={cand.breakdown.experience} tone="primary" showLabel={false} small />
                 </div>
               </div>
 
               {/* Explainable AI Box */}
               <div className="explain-box">
-                <strong style={{ color: 'var(--primary)' }}>Why {cand.employee.name.split(' ')[0]} ranked #{idx + 1}:</strong>{' '}
+                <strong style={{ color: 'var(--primary)' }}>
+                  Why {cand.employee.name.split(' ')[0]} ranked #{idx + 1}:
+                </strong>{' '}
                 {cand.explanation.slice(0, 2).join(' ')}
                 {cand.employee.workload > 75 && (
-                  <span style={{ color: 'var(--danger)', fontWeight: 500 }}> Caution: Current workload is high ({cand.employee.workload}%).</span>
+                  <span style={{ color: 'var(--danger)', fontWeight: 500 }}>
+                    {' '}
+                    Caution: Current workload is high ({cand.employee.workload}%).
+                  </span>
                 )}
               </div>
 
@@ -201,9 +260,10 @@ export default function AIRecommendations() {
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
+                  disabled={Boolean(assigningId)}
                   onClick={() => handleApproveAssign(cand.employee.id)}
                 >
-                  Approve &amp; Assign
+                  {isBusy ? 'Assigning...' : 'Approve & Assign'}
                 </button>
                 <button
                   type="button"
@@ -228,9 +288,13 @@ export default function AIRecommendations() {
                       className="input-field"
                       placeholder="Optional reason for skipping candidate..."
                       value={rejectReason}
-                      onChange={e => setRejectReason(e.target.value)}
+                      onChange={(e) => setRejectReason(e.target.value)}
                     />
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleRejectSubmit(cand.employee.id)}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => handleRejectSubmit(cand.employee.id)}
+                    >
                       Confirm
                     </button>
                   </div>
@@ -244,7 +308,7 @@ export default function AIRecommendations() {
       {/* What-If Side-by-Side Comparison Modal */}
       {compareOpen && simA && simB && (
         <div className="overlay" onClick={() => setCompareOpen(false)}>
-          <div className="modal-card modal-card-lg" onClick={e => e.stopPropagation()}>
+          <div className="modal-card modal-card-lg" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
                 <h3 className="section-heading">What-If Candidate Comparison</h3>
@@ -260,14 +324,22 @@ export default function AIRecommendations() {
             <div className="form-row-2" style={{ marginBottom: 16 }}>
               <div className="input-group">
                 <label className="input-label">Candidate A</label>
-                <select className="select-field" value={compareA} onChange={e => setCompareA(e.target.value)}>
-                  {activeEmployees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                <select className="select-field" value={compareA} onChange={(e) => setCompareA(e.target.value)}>
+                  {activeEmployees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div className="input-group">
                 <label className="input-label">Candidate B</label>
-                <select className="select-field" value={compareB} onChange={e => setCompareB(e.target.value)}>
-                  {activeEmployees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                <select className="select-field" value={compareB} onChange={(e) => setCompareB(e.target.value)}>
+                  {activeEmployees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -284,8 +356,12 @@ export default function AIRecommendations() {
                 <tbody>
                   <tr>
                     <td>Match Score</td>
-                    <td><strong>{simA.matchScore}%</strong></td>
-                    <td><strong>{simB.matchScore}%</strong></td>
+                    <td>
+                      <strong>{simA.matchScore}%</strong>
+                    </td>
+                    <td>
+                      <strong>{simB.matchScore}%</strong>
+                    </td>
                   </tr>
                   <tr>
                     <td>Workload Before</td>
@@ -294,17 +370,59 @@ export default function AIRecommendations() {
                   </tr>
                   <tr>
                     <td>Workload After Assignment</td>
-                    <td style={{ fontWeight: 600, color: simA.projectedWorkload > 80 ? 'var(--danger)' : 'var(--text-primary)' }}>
+                    <td
+                      style={{
+                        fontWeight: 600,
+                        color: simA.projectedWorkload > 80 ? 'var(--danger)' : 'var(--text-primary)',
+                      }}
+                    >
                       {simA.projectedWorkload}%
                     </td>
-                    <td style={{ fontWeight: 600, color: simB.projectedWorkload > 80 ? 'var(--danger)' : 'var(--text-primary)' }}>
+                    <td
+                      style={{
+                        fontWeight: 600,
+                        color: simB.projectedWorkload > 80 ? 'var(--danger)' : 'var(--text-primary)',
+                      }}
+                    >
                       {simB.projectedWorkload}%
                     </td>
                   </tr>
                   <tr>
                     <td>Deadline Feasibility</td>
-                    <td><span className={`badge ${simA.riskLevel === 'High' ? 'badge-danger' : simA.riskLevel === 'Medium' ? 'badge-warning' : 'badge-success'}`}>{simA.riskLevel === 'High' ? 'At Risk' : simA.riskLevel === 'Medium' ? 'Tight' : 'Feasible'} ({simA.deadlineSuccessProbability}%)</span></td>
-                    <td><span className={`badge ${simB.riskLevel === 'High' ? 'badge-danger' : simB.riskLevel === 'Medium' ? 'badge-warning' : 'badge-success'}`}>{simB.riskLevel === 'High' ? 'At Risk' : simB.riskLevel === 'Medium' ? 'Tight' : 'Feasible'} ({simB.deadlineSuccessProbability}%)</span></td>
+                    <td>
+                      <span
+                        className={`badge ${simA.riskLevel === 'High'
+                            ? 'badge-danger'
+                            : simA.riskLevel === 'Medium'
+                              ? 'badge-warning'
+                              : 'badge-success'
+                          }`}
+                      >
+                        {simA.riskLevel === 'High'
+                          ? 'At Risk'
+                          : simA.riskLevel === 'Medium'
+                            ? 'Tight'
+                            : 'Feasible'}{' '}
+                        ({simA.deadlineSuccessProbability}%)
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge ${simB.riskLevel === 'High'
+                            ? 'badge-danger'
+                            : simB.riskLevel === 'Medium'
+                              ? 'badge-warning'
+                              : 'badge-success'
+                          }`}
+                      >
+                        {simB.riskLevel === 'High'
+                          ? 'At Risk'
+                          : simB.riskLevel === 'Medium'
+                            ? 'Tight'
+                            : 'Feasible'}{' '}
+                        ({simB.deadlineSuccessProbability}%)
+                      </span>
+                    </td>
                   </tr>
                   <tr>
                     <td>Note</td>
@@ -316,11 +434,23 @@ export default function AIRecommendations() {
             </div>
 
             <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => setCompareOpen(false)}>Close</button>
-              <button type="button" className="btn btn-secondary" onClick={() => { handleApproveAssign(simB.employee.id); setCompareOpen(false); }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setCompareOpen(false)}>
+                Close
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={Boolean(assigningId)}
+                onClick={() => handleApproveAssign(simB.employee.id)}
+              >
                 Assign {simB.employee?.name?.split(' ')[0]}
               </button>
-              <button type="button" className="btn btn-primary" onClick={() => { handleApproveAssign(simA.employee.id); setCompareOpen(false); }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={Boolean(assigningId)}
+                onClick={() => handleApproveAssign(simA.employee.id)}
+              >
                 Assign {simA.employee?.name?.split(' ')[0]}
               </button>
             </div>
@@ -330,7 +460,10 @@ export default function AIRecommendations() {
 
       <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
         Need to split this task across multiple specialists?{' '}
-        <Link to={`/manager/team-assignment/${targetTask.id}`} style={{ color: 'var(--primary)', fontWeight: 500 }}>
+        <Link
+          to={`/manager/team-assignment/${targetTask.id}`}
+          style={{ color: 'var(--primary)', fontWeight: 500 }}
+        >
           Open Team Assignment &amp; Decomposition →
         </Link>
       </div>
