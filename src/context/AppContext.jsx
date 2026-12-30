@@ -1,4 +1,11 @@
-import { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
+import {
+  createContext,
+  useContext,
+  useReducer,
+  useEffect,
+  useCallback,
+  useRef,
+} from 'react';
 import {
   TASK_STATUS,
   USER_EMPLOYEE_MAP,
@@ -42,6 +49,20 @@ function normalizeTask(t) {
     comments: t.comments || [],
     teamMembers: t.teamMembers || [],
     requiredSkills: t.requiredSkills || [],
+  };
+}
+
+function mergeTask(prev, next) {
+  const prevSessions = prev.timeTracking?.sessions || [];
+  const nextSessions = next.timeTracking?.sessions || [];
+  return {
+    ...prev,
+    ...next,
+    timeTracking: {
+      ...(prev.timeTracking || {}),
+      ...(next.timeTracking || {}),
+      sessions: nextSessions.length > 0 ? nextSessions : prevSessions,
+    },
   };
 }
 
@@ -200,7 +221,7 @@ function appReducer(state, action) {
         ...state,
         tasks: exists
           ? state.tasks.map((t) =>
-            t.id === action.payload.id ? { ...t, ...action.payload } : t
+            t.id === action.payload.id ? mergeTask(t, action.payload) : t
           )
           : [action.payload, ...state.tasks],
       };
@@ -209,7 +230,7 @@ function appReducer(state, action) {
       return {
         ...state,
         tasks: state.tasks.map((t) =>
-          t.id === action.payload.id ? { ...t, ...action.payload } : t
+          t.id === action.payload.id ? mergeTask(t, action.payload) : t
         ),
       };
     case 'DELETE_TASK':
@@ -223,6 +244,64 @@ function appReducer(state, action) {
           const existing = t.comments || [];
           if (existing.some((c) => c.id === comment.id)) return t;
           return { ...t, comments: [...existing, comment] };
+        }),
+      };
+    }
+    case 'TIMER_STARTED': {
+      const { taskId, startedAt } = action.payload;
+      return {
+        ...state,
+        tasks: state.tasks.map((t) => {
+          if (t.id !== taskId) return t;
+          return {
+            ...t,
+            timeTracking: {
+              ...(t.timeTracking || {}),
+              isRunning: true,
+              lastResumedAt: startedAt || new Date().toISOString(),
+            },
+          };
+        }),
+      };
+    }
+    case 'TIMER_STOPPED': {
+      const { taskId, workedMs, durationMs } = action.payload;
+      return {
+        ...state,
+        tasks: state.tasks.map((t) => {
+          if (t.id !== taskId) return t;
+          const prevTotal = Number(t.timeTracking?.totalWorkedMs || 0);
+          return {
+            ...t,
+            timeTracking: {
+              ...(t.timeTracking || {}),
+              isRunning: false,
+              lastResumedAt: null,
+              totalWorkedMs:
+                workedMs !== undefined && workedMs !== null
+                  ? Number(workedMs)
+                  : prevTotal + Number(durationMs || 0),
+            },
+          };
+        }),
+      };
+    }
+    case 'SET_TASK_TIME_SESSIONS': {
+      const { taskId, workedMs, isTimerRunning, activeTimerStartedAt, sessions } =
+        action.payload;
+      return {
+        ...state,
+        tasks: state.tasks.map((t) => {
+          if (t.id !== taskId) return t;
+          return {
+            ...t,
+            timeTracking: {
+              sessions: sessions || [],
+              totalWorkedMs: Number(workedMs ?? t.timeTracking?.totalWorkedMs ?? 0),
+              isRunning: Boolean(isTimerRunning),
+              lastResumedAt: activeTimerStartedAt || null,
+            },
+          };
         }),
       };
     }
@@ -286,22 +365,48 @@ function appReducer(state, action) {
 
     case 'SET_REASSIGNMENT_HISTORY':
       return { ...state, reassignmentHistory: action.payload };
-    case 'ADD_REASSIGNMENT_HISTORY':
+    case 'UPSERT_REASSIGNMENT': {
+      const exists = state.reassignmentHistory.some((r) => r.id === action.payload.id);
       return {
         ...state,
-        reassignmentHistory: [
-          action.payload,
-          ...state.reassignmentHistory.filter((r) => r.id !== action.payload.id),
-        ],
+        reassignmentHistory: exists
+          ? state.reassignmentHistory.map((r) =>
+            r.id === action.payload.id ? { ...r, ...action.payload } : r
+          )
+          : [action.payload, ...state.reassignmentHistory],
       };
+    }
+
     case 'SET_DISMISSED_RISKS':
       return { ...state, dismissedRisks: action.payload };
     case 'DISMISS_RISK':
       return state.dismissedRisks.includes(action.payload)
         ? state
         : { ...state, dismissedRisks: [...state.dismissedRisks, action.payload] };
+    case 'RESTORE_RISK':
+      return {
+        ...state,
+        dismissedRisks: state.dismissedRisks.filter((id) => id !== action.payload),
+      };
+
     case 'SET_LEAVES':
       return { ...state, leaves: action.payload };
+    case 'UPSERT_LEAVE': {
+      const exists = state.leaves.some((l) => l.id === action.payload.id);
+      return {
+        ...state,
+        leaves: exists
+          ? state.leaves.map((l) =>
+            l.id === action.payload.id ? { ...l, ...action.payload } : l
+          )
+          : [action.payload, ...state.leaves],
+      };
+    }
+    case 'DELETE_LEAVE':
+      return {
+        ...state,
+        leaves: state.leaves.filter((l) => l.id !== action.payload),
+      };
 
     case 'SET_PROJECTS':
       return { ...state, projects: action.payload };
@@ -383,6 +488,7 @@ const initialState = {
 
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
+  const lastReassignmentRef = useRef(null);
 
   const refreshSkills = useCallback(async () => {
     if (!getToken()) return null;
@@ -409,6 +515,31 @@ export function AppProvider({ children }) {
       type: 'SET_NOTIFICATIONS',
       payload: (notifications || []).map(normalizeNotification),
     });
+  }, []);
+
+  const refreshLeaves = useCallback(async () => {
+    if (!getToken()) return [];
+    const leaves = await api.get('/api/leaves');
+    dispatch({ type: 'SET_LEAVES', payload: leaves || [] });
+    return leaves || [];
+  }, []);
+
+  const refreshReassignments = useCallback(async () => {
+    if (!getToken()) return [];
+    const items = await api.get('/api/reassignments');
+    const normalized = (items || []).map(normalizeReassignment);
+    dispatch({ type: 'SET_REASSIGNMENT_HISTORY', payload: normalized });
+    return normalized;
+  }, []);
+
+  const refreshRiskDismissals = useCallback(async () => {
+    if (!getToken()) return [];
+    const items = await api.get('/api/risk-dismissals');
+    const ids = (items || [])
+      .map((r) => (typeof r === 'string' ? r : r.taskId ?? r.id))
+      .filter(Boolean);
+    dispatch({ type: 'SET_DISMISSED_RISKS', payload: ids });
+    return ids;
   }, []);
 
   const refreshData = useCallback(async () => {
@@ -534,6 +665,60 @@ export function AppProvider({ children }) {
             });
           }
           break;
+
+        case 'timer.started':
+          if (data?.taskId) {
+            dispatch({ type: 'TIMER_STARTED', payload: data });
+          }
+          break;
+        case 'timer.stopped':
+          if (data?.taskId) {
+            dispatch({ type: 'TIMER_STOPPED', payload: data });
+          }
+          break;
+
+        case 'leave.created':
+          dispatch({ type: 'UPSERT_LEAVE', payload: data });
+          refreshNotifications().catch(() => null);
+          break;
+        case 'leave.updated':
+          dispatch({ type: 'UPSERT_LEAVE', payload: data });
+          refreshNotifications().catch(() => null);
+          break;
+        case 'leave.deleted':
+          if (data?.id) dispatch({ type: 'DELETE_LEAVE', payload: data.id });
+          refreshEmployeesAndTeams().catch(() => null);
+          break;
+
+        case 'reassignment.created':
+          dispatch({
+            type: 'UPSERT_REASSIGNMENT',
+            payload: normalizeReassignment(data),
+          });
+          refreshNotifications().catch(() => null);
+          break;
+        case 'reassignment.updated':
+          dispatch({
+            type: 'UPSERT_REASSIGNMENT',
+            payload: normalizeReassignment(data),
+          });
+          if (data?.status === 'completed') {
+            refreshEmployeesAndTeams().catch(() => null);
+          }
+          refreshNotifications().catch(() => null);
+          break;
+
+        case 'risk.dismissed':
+          if (data?.taskId) {
+            dispatch({ type: 'DISMISS_RISK', payload: data.taskId });
+          }
+          break;
+        case 'risk.restored':
+          if (data?.taskId) {
+            dispatch({ type: 'RESTORE_RISK', payload: data.taskId });
+          }
+          break;
+
         case 'notification.created':
           refreshNotifications().catch(() => null);
           break;
@@ -588,7 +773,12 @@ export function AppProvider({ children }) {
       window.removeEventListener('assignly:auth-change', handleAuthChange);
       disconnectRealtime();
     };
-  }, [refreshData, refreshEmployeesAndTeams, refreshNotifications, refreshSkills]);
+  }, [
+    refreshData,
+    refreshEmployeesAndTeams,
+    refreshNotifications,
+    refreshSkills,
+  ]);
 
   // ─── Helpers ───
 
@@ -844,81 +1034,181 @@ export function AppProvider({ children }) {
     [state.tasks, state.employees, state.teams, addNotification]
   );
 
-  // ─── Reassign Task ───
+  // ─── Reassignments & Approvals (Live Neon DB) ───
 
-  const reassignTask = useCallback(
-    async (taskId, newEmployeeId) => {
-      const task = state.tasks.find((t) => t.id === taskId);
-      if (!task) return;
-      const newEmp = state.employees.find((e) => e.id === newEmployeeId);
-      if (!newEmp) return;
-
-      const now = new Date().toISOString();
-
-      if (task.assignedTo) {
-        const oldEmp = state.employees.find((e) => e.id === task.assignedTo);
-        if (oldEmp) {
-          dispatch({
-            type: 'UPDATE_EMPLOYEE',
-            payload: {
-              id: oldEmp.id,
-              workload: Math.max(0, oldEmp.workload - 15),
-              activeTasks: Math.max(0, oldEmp.activeTasks - 1),
-            },
-          });
-        }
-      }
-
-      dispatch({
-        type: 'UPDATE_TASK',
-        payload: {
-          id: taskId,
-          assignedTo: newEmployeeId,
-          assignedEmployeeId: newEmployeeId,
-          assignedAt: now,
-          aiAssignment: { ...task.aiAssignment, overridden: true },
-        },
-      });
-
-      try {
-        const updated = normalizeTask(
-          await api.patch(`/api/tasks/${taskId}`, {
-            assignedEmployeeId: newEmployeeId,
-            aiOverridden: true,
-          })
-        );
-        dispatch({ type: 'UPSERT_TASK', payload: updated });
-      } catch (err) {
-        console.error('reassignTask failed:', err);
-        dispatch({ type: 'UPDATE_TASK', payload: task });
-      }
-
-      const workloadIncrease = Math.min(
-        20,
-        Math.round(((task.estimatedHours || 8) / newEmp.capacity) * 100)
+  const createReassignmentRequest = useCallback(
+    async ({ taskId, toEmployeeId, reason = '' }) => {
+      const created = normalizeReassignment(
+        await api.post('/api/reassignments', {
+          taskId,
+          toEmployeeId,
+          reason: (reason || '').trim(),
+        })
       );
-      dispatch({
-        type: 'UPDATE_EMPLOYEE',
-        payload: {
-          id: newEmp.id,
-          workload: Math.min(100, newEmp.workload + workloadIncrease),
-          activeTasks: newEmp.activeTasks + 1,
-        },
-      });
 
-      addNotification({
-        type: 'task_assigned',
-        title: 'New Task Assigned',
-        message: `You have been assigned "${task.title}"`,
-        link: `/employee/tasks/${taskId}`,
-        forRole: 'employee',
-        forEmployee: newEmployeeId,
-      });
+      lastReassignmentRef.current = {
+        taskId,
+        toEmployeeId,
+        item: created,
+        at: Date.now(),
+      };
+      dispatch({ type: 'UPSERT_REASSIGNMENT', payload: created });
+
+      if (created.status === 'completed') {
+        const refreshed = normalizeTask(await api.get(`/api/tasks/${taskId}`));
+        dispatch({ type: 'UPSERT_TASK', payload: refreshed });
+        refreshEmployeesAndTeams().catch(() => null);
+      }
+      refreshNotifications().catch(() => null);
+      return created;
     },
-    [state.tasks, state.employees, addNotification]
+    [refreshEmployeesAndTeams, refreshNotifications]
   );
 
+  const reassignTask = useCallback(
+    async (taskId, newEmployeeId, reason = '') => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return null;
+      return createReassignmentRequest({
+        taskId,
+        toEmployeeId: newEmployeeId,
+        reason,
+      });
+    },
+    [state.tasks, createReassignmentRequest]
+  );
+
+  const reviewReassignment = useCallback(
+    async (reassignId, nextStatus) => {
+      const updated = normalizeReassignment(
+        await api.patch(`/api/reassignments/${reassignId}`, {
+          status: nextStatus,
+        })
+      );
+      dispatch({ type: 'UPSERT_REASSIGNMENT', payload: updated });
+
+      if (updated.status === 'completed' && updated.taskId) {
+        const refreshed = normalizeTask(
+          await api.get(`/api/tasks/${updated.taskId}`)
+        );
+        dispatch({ type: 'UPSERT_TASK', payload: refreshed });
+        refreshEmployeesAndTeams().catch(() => null);
+      }
+      refreshNotifications().catch(() => null);
+      return updated;
+    },
+    [refreshEmployeesAndTeams, refreshNotifications]
+  );
+
+  const addReassignmentHistory = useCallback(
+    async (entry) => {
+      const taskId = entry?.taskId;
+      const toEmployeeId =
+        entry?.toEmployeeId ?? entry?.to ?? entry?.newEmployeeId;
+      const reason = entry?.reason || '';
+
+      if (!taskId || !toEmployeeId) {
+        console.warn('addReassignmentHistory called without taskId/toEmployeeId');
+        return null;
+      }
+
+      // Guard against legacy pages calling reassignTask() + addReassignmentHistory() back-to-back
+      const last = lastReassignmentRef.current;
+      if (
+        last &&
+        last.taskId === taskId &&
+        last.toEmployeeId === toEmployeeId &&
+        Date.now() - last.at < 5000
+      ) {
+        return last.item;
+      }
+
+      try {
+        return await createReassignmentRequest({ taskId, toEmployeeId, reason });
+      } catch (err) {
+        if (err.status === 400 && /already assigned/i.test(err.message || '')) {
+          return refreshReassignments();
+        }
+        throw err;
+      }
+    },
+    [createReassignmentRequest, refreshReassignments]
+  );
+
+  // ─── Leave Requests (Live Neon DB) ───
+
+  const createLeaveRequest = useCallback(
+    async ({ employeeId, startDate, endDate, leaveType = 'Casual', reason = '' }) => {
+      const body = {
+        startDate,
+        endDate,
+        leaveType: leaveType || 'Casual',
+        reason: (reason || '').trim(),
+      };
+      if (employeeId) body.employeeId = employeeId;
+
+      const created = await api.post('/api/leaves', body);
+      dispatch({ type: 'UPSERT_LEAVE', payload: created });
+      refreshNotifications().catch(() => null);
+      return created;
+    },
+    [refreshNotifications]
+  );
+
+  const reviewLeaveRequest = useCallback(
+    async (leaveId, nextStatus) => {
+      const updated = await api.patch(`/api/leaves/${leaveId}`, {
+        status: nextStatus,
+      });
+      dispatch({ type: 'UPSERT_LEAVE', payload: updated });
+      refreshEmployeesAndTeams().catch(() => null);
+      refreshNotifications().catch(() => null);
+      return updated;
+    },
+    [refreshEmployeesAndTeams, refreshNotifications]
+  );
+
+  const deleteLeaveRequest = useCallback(
+    async (leaveId) => {
+      const res = await api.del(`/api/leaves/${leaveId}`);
+      dispatch({ type: 'DELETE_LEAVE', payload: leaveId });
+      refreshEmployeesAndTeams().catch(() => null);
+      return res;
+    },
+    [refreshEmployeesAndTeams]
+  );
+
+  // ─── Risk Dismissals (Live Neon DB, Per User) ───
+
+  const dismissRiskAlert = useCallback(async (taskId) => {
+    dispatch({ type: 'DISMISS_RISK', payload: taskId });
+    try {
+      await api.post(`/api/risk-dismissals/${taskId}`, {});
+    } catch (err) {
+      console.error('dismissRiskAlert failed:', err);
+      dispatch({ type: 'RESTORE_RISK', payload: taskId });
+      throw err;
+    }
+  }, []);
+
+  const restoreRiskAlert = useCallback(async (taskId) => {
+    dispatch({ type: 'RESTORE_RISK', payload: taskId });
+    try {
+      await api.del(`/api/risk-dismissals/${taskId}`);
+    } catch (err) {
+      console.error('restoreRiskAlert failed:', err);
+      dispatch({ type: 'DISMISS_RISK', payload: taskId });
+      throw err;
+    }
+  }, []);
+
   // ─── Task Status & Live Timer Actions (Neon DB) ───
+
+  const getTaskTimeSessions = useCallback(async (taskId) => {
+    const data = await api.get(`/api/tasks/${taskId}/time-sessions`);
+    dispatch({ type: 'SET_TASK_TIME_SESSIONS', payload: data });
+    return data;
+  }, []);
 
   const startTask = useCallback(
     async (taskId) => {
@@ -937,8 +1227,19 @@ export function AppProvider({ children }) {
       });
 
       try {
-        await api.patch(`/api/tasks/${taskId}`, { status: TASK_STATUS.IN_PROGRESS });
-        await api.post(`/api/tasks/${taskId}/timer/start`, {}).catch(() => null);
+        // /timer/start already transitions To Do / Assigned -> In Progress
+        if (
+          task.status !== TASK_STATUS.IN_PROGRESS &&
+          task.status !== TASK_STATUS.TO_DO &&
+          task.status !== TASK_STATUS.ASSIGNED
+        ) {
+          await api.patch(`/api/tasks/${taskId}`, { status: TASK_STATUS.IN_PROGRESS });
+        }
+        if (!task.timeTracking?.isRunning) {
+          await api.post(`/api/tasks/${taskId}/timer/start`, {}).catch((err) => {
+            if (err.status !== 409) throw err;
+          });
+        }
         const refreshed = normalizeTask(await api.get(`/api/tasks/${taskId}`));
         dispatch({ type: 'UPSERT_TASK', payload: refreshed });
       } catch (err) {
@@ -993,6 +1294,11 @@ export function AppProvider({ children }) {
         const refreshed = normalizeTask(await api.get(`/api/tasks/${taskId}`));
         dispatch({ type: 'UPSERT_TASK', payload: refreshed });
       } catch (err) {
+        if (err.status === 404) {
+          const refreshed = normalizeTask(await api.get(`/api/tasks/${taskId}`));
+          dispatch({ type: 'UPSERT_TASK', payload: refreshed });
+          return;
+        }
         console.error('pauseTask failed:', err);
         dispatch({ type: 'UPDATE_TASK', payload: task });
       }
@@ -1016,8 +1322,18 @@ export function AppProvider({ children }) {
       });
 
       try {
-        await api.patch(`/api/tasks/${taskId}`, { status: TASK_STATUS.IN_PROGRESS });
-        await api.post(`/api/tasks/${taskId}/timer/start`, {}).catch(() => null);
+        if (
+          task.status !== TASK_STATUS.IN_PROGRESS &&
+          task.status !== TASK_STATUS.TO_DO &&
+          task.status !== TASK_STATUS.ASSIGNED
+        ) {
+          await api.patch(`/api/tasks/${taskId}`, { status: TASK_STATUS.IN_PROGRESS });
+        }
+        if (!task.timeTracking?.isRunning) {
+          await api.post(`/api/tasks/${taskId}/timer/start`, {}).catch((err) => {
+            if (err.status !== 409) throw err;
+          });
+        }
         const refreshed = normalizeTask(await api.get(`/api/tasks/${taskId}`));
         dispatch({ type: 'UPSERT_TASK', payload: refreshed });
       } catch (err) {
@@ -1310,7 +1626,9 @@ export function AppProvider({ children }) {
   const addEmployee = useCallback(
     async (empData) => {
       if (!empData?.password || empData.password.length < 6) {
-        throw new Error('A password of at least 6 characters is required to create an employee account.');
+        throw new Error(
+          'A password of at least 6 characters is required to create an employee account.'
+        );
       }
       const createdUser = await api.post('/api/users', {
         name: empData.name,
@@ -1367,7 +1685,6 @@ export function AppProvider({ children }) {
 
   const addTeamMember = useCallback(
     async (arg1, arg2) => {
-      // Usage A: addTeamMember(teamId, employeeId)
       if (typeof arg1 === 'string' && typeof arg2 === 'string') {
         const updatedTeam = normalizeTeam(
           await api.post(`/api/teams/${arg1}/members`, { employeeId: arg2 })
@@ -1376,7 +1693,6 @@ export function AppProvider({ children }) {
         await refreshEmployeesAndTeams();
         return updatedTeam;
       }
-      // Usage B: addTeamMember({ teamId, employeeId })
       if (arg1?.teamId && arg1?.employeeId && !arg1?.email) {
         const updatedTeam = normalizeTeam(
           await api.post(`/api/teams/${arg1.teamId}/members`, {
@@ -1387,7 +1703,6 @@ export function AppProvider({ children }) {
         await refreshEmployeesAndTeams();
         return updatedTeam;
       }
-      // Usage C: legacy create member object
       return addEmployee(arg1);
     },
     [addEmployee, refreshEmployeesAndTeams]
@@ -1508,17 +1823,6 @@ export function AppProvider({ children }) {
     [state.workingCalendar]
   );
 
-  // ─── Workflow helpers (local write until routes_workflow.py POST shapes are confirmed) ───
-
-  const addReassignmentHistory = useCallback((entry) => {
-    const item = { id: `rh-${Date.now()}`, date: new Date().toISOString(), ...entry };
-    dispatch({ type: 'ADD_REASSIGNMENT_HISTORY', payload: item });
-  }, []);
-
-  const dismissRiskAlert = useCallback((taskId) => {
-    dispatch({ type: 'DISMISS_RISK', payload: taskId });
-  }, []);
-
   // ─── Query Helpers ───
 
   const calculateProjectProgress = useCallback(
@@ -1625,6 +1929,9 @@ export function AppProvider({ children }) {
         refreshData,
         refreshSkills,
         refreshEmployeesAndTeams,
+        refreshLeaves,
+        refreshReassignments,
+        refreshRiskDismissals,
         addTask,
         updateTask,
         deleteTask,
@@ -1635,8 +1942,15 @@ export function AppProvider({ children }) {
         assignTaskIndividual,
         assignTaskTeam,
         reassignTask,
+        createReassignmentRequest,
+        reviewReassignment,
         addReassignmentHistory,
+        createLeaveRequest,
+        reviewLeaveRequest,
+        deleteLeaveRequest,
         dismissRiskAlert,
+        restoreRiskAlert,
+        getTaskTimeSessions,
         startTask,
         pauseTask,
         resumeTask,
